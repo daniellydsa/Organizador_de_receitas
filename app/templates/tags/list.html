@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}Tags - Minhas Receitas{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold m-0"><i class="bi bi-tags-fill text-success me-2"></i>Gerenciamento de Tags</h2>
+            <small class="text-muted">Classifique suas receitas de forma flexível (ex: rápida, air fryer, vegetariana, etc.) (§7).</small>
+        </div>
+        <button type="button" class="btn btn-success shadow-sm" data-bs-toggle="modal" data-bs-target="#createTagModal">
+            <i class="bi bi-plus-lg me-1"></i> Nova Tag
+        </button>
+    </div>
+
+    {% if tags_data %}
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3">
+            {% for item in tags_data %}
+                {% set tag = item.tag %}
+                {% set count = item.recipe_count %}
+                <div class="col">
+                    <div class="card border-0 shadow-sm rounded-4 h-100 p-3 d-flex flex-column justify-content-between">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="badge rounded-pill px-3 py-2 text-white fs-6 d-inline-flex align-items-center gap-1" style="background-color: {{ tag.color or '#28a745' }};">
+                                <i class="bi bi-tag-fill me-1"></i> {{ tag.name }}
+                            </span>
+                            <span class="badge bg-light text-muted border" title="Receitas vinculadas">
+                                {{ count }}
+                            </span>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center pt-2 border-top mt-auto">
+                            <!-- Ver receitas com esta tag -->
+                            <a href="{{ url_for('recipes.list_recipes') }}?q={{ tag.name }}" class="btn btn-sm btn-outline-secondary" title="Ver receitas com esta tag">
+                                <i class="bi bi-eye me-1"></i> Receitas
+                            </a>
+                            <div class="btn-group btn-group-sm">
+                                <button type="button" class="btn btn-outline-primary btn-edit-tag"
+                                        data-id="{{ tag.id }}"
+                                        data-name="{{ tag.name }}"
+                                        data-color="{{ tag.color or '#28a745' }}"
+                                        title="Editar">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-danger btn-delete-tag"
+                                        data-id="{{ tag.id }}"
+                                        data-name="{{ tag.name }}"
+                                        data-count="{{ count }}"
+                                        title="Excluir">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
+            <i class="bi bi-tags display-3 mb-3 text-secondary opacity-50"></i>
+            <h5>Nenhuma tag cadastrada</h5>
+            <p class="mb-3">Crie tags como "rápida", "econômica", "sem glúten" ou "air fryer" para classificar suas receitas.</p>
+            <div>
+                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createTagModal">
+                    <i class="bi bi-plus-lg me-1"></i> Criar Primeira Tag
+                </button>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Modal: Criar Tag -->
+<div class="modal fade" id="createTagModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form action="{{ url_for('tags.create_tag') }}" method="POST" class="modal-content">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-success">
+                    <i class="bi bi-tag-fill me-1"></i> Nova Tag
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Nome da Tag <span class="text-danger">*</span></label>
+                    <input type="text" name="name" class="form-control" placeholder="Ex.: rápida, air fryer, vegetariana" required>
+                    <small class="text-muted">A comparação ignora maiúsculas e acentos para evitar duplicatas (§7.4).</small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Cor da Tag</label>
+                    <div class="d-flex align-items-center gap-3">
+                        <input type="color" name="color" class="form-control form-control-color" value="#2d6a4f" title="Escolha a cor">
+                        <span class="text-muted small">Escolha uma cor para destaque visual nos cards</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-success fw-bold">Criar Tag</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Editar Tag -->
+<div class="modal fade" id="editTagModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="editTagForm" method="POST" class="modal-content">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-primary">
+                    <i class="bi bi-pencil-square me-1"></i> Editar Tag
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Nome da Tag <span class="text-danger">*</span></label>
+                    <input type="text" name="name" id="editTagName" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Cor da Tag</label>
+                    <input type="color" name="color" id="editTagColor" class="form-control form-control-color" title="Escolha a cor">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary fw-bold">Salvar Alterações</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Excluir Tag -->
+<div class="modal fade" id="deleteTagModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="deleteTagForm" method="POST" class="modal-content">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-danger">
+                    <i class="bi bi-trash3-fill me-1"></i> Excluir Tag
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Tem certeza que deseja excluir a tag <strong id="deleteTagName"></strong>?</p>
+                <div class="alert alert-info small mb-0">
+                    <i class="bi bi-info-circle me-1"></i>
+                    A exclusão da tag <strong>não exclui nenhuma receita</strong>. Apenas desvincula a tag das receitas associadas (§7.4).
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-danger fw-bold">Confirmar Exclusão</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    // Editar Tag
+    document.querySelectorAll(".btn-edit-tag").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const id = btn.dataset.id;
+            const name = btn.dataset.name;
+            const color = btn.dataset.color;
+
+            document.getElementById("editTagForm").action = "/tags/" + id + "/edit";
+            document.getElementById("editTagName").value = name;
+            document.getElementById("editTagColor").value = color;
+
+            const modal = new bootstrap.Modal(document.getElementById("editTagModal"));
+            modal.show();
+        });
+    });
+
+    // Excluir Tag
+    document.querySelectorAll(".btn-delete-tag").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const id = btn.dataset.id;
+            const name = btn.dataset.name;
+
+            document.getElementById("deleteTagForm").action = "/tags/" + id + "/delete";
+            document.getElementById("deleteTagName").textContent = `"${name}"`;
+
+            const modal = new bootstrap.Modal(document.getElementById("deleteTagModal"));
+            modal.show();
+        });
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,382 @@
+{% extends "base.html" %}
+
+{% block title %}Revisão da Importação - Minhas Receitas{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Cabeçalho -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold m-0"><i class="bi bi-clipboard-check text-success me-2"></i>Revisão da Importação</h2>
+            <small class="text-muted">Formato detectado: <strong>{{ data.format }}</strong>. Revise e edite as informações antes de confirmar (§11.4).</small>
+        </div>
+        <div>
+            <a href="{{ url_for('imports.index') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-x-lg me-1"></i> Cancelar Importação
+            </a>
+        </div>
+    </div>
+
+    <!-- Aviso de Possíveis Duplicatas (§11.7) -->
+    {% if duplicates %}
+        <div class="alert alert-warning border-warning shadow-sm rounded-4 p-3 mb-4">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <i class="bi bi-exclamation-triangle-fill fs-5 text-warning"></i>
+                <h6 class="fw-bold m-0">Atenção: Receita com título semelhante já existe na biblioteca</h6>
+            </div>
+            <p class="small mb-2">Encontramos {{ duplicates|length }} receita(s) com nome parecido. Você pode continuar a importação normalmente ou revisar a existente:</p>
+            <ul class="small mb-0 ps-3">
+                {% for dup in duplicates %}
+                    <li>
+                        <strong>{{ dup.title }}</strong> (Status: {{ dup.status }}) &bull; 
+                        <a href="{{ url_for('recipes.detail', id=dup.id) }}" target="_blank" class="fw-bold text-decoration-none">Ver receita cadastrada <i class="bi bi-box-arrow-up-right"></i></a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <!-- Trecho Não Classificado (§11.5 e §11.6) -->
+    {% if data.unclassified_text %}
+        <div class="alert alert-info border-info shadow-sm rounded-4 p-3 mb-4">
+            <h6 class="fw-bold mb-1"><i class="bi bi-info-circle me-1"></i>Conteúdo Não Classificado</h6>
+            <small class="text-muted d-block mb-2">Os trechos abaixo não foram reconhecidos automaticamente como ingredientes ou passos. Verifique se deseja aproveitá-los nos campos:</small>
+            <pre class="bg-white p-2 rounded-2 small text-dark mb-0 border" style="max-height: 150px; overflow-y: auto;">{{ data.unclassified_text }}</pre>
+        </div>
+    {% endif %}
+
+    <!-- Formulário de Confirmação com Serialização Dinâmica -->
+    <form id="recipeForm" action="{{ url_for('imports.confirm_import') }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" id="recipe_data" name="recipe_data">
+
+        <!-- 1. Dados Principais -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-header bg-white py-3 border-bottom">
+                <h5 class="fw-bold mb-0 text-success"><i class="bi bi-info-circle me-2"></i>Informações Principais</h5>
+            </div>
+            <div class="card-body p-4">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="title" class="form-label fw-semibold">Título <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-lg" id="title" name="title" value="{{ data.title }}" required>
+                    </div>
+
+                    <div class="col-12">
+                        <label for="description" class="form-label fw-semibold">Descrição</label>
+                        <textarea class="form-control" id="description" name="description" rows="2">{{ data.description or '' }}</textarea>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label for="category_id" class="form-label fw-semibold">Categoria</label>
+                        <select class="form-select" id="category_id" name="category_id">
+                            <option value="">Sem categoria</option>
+                            {% for cat_id, cat_name in categories %}
+                                <option value="{{ cat_id }}" {% if data.category_name and data.category_name.lower() in cat_name.lower() %}selected{% endif %}>{{ cat_name }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if data.category_name %}
+                            <small class="text-muted d-block mt-1">Categoria original: <strong>{{ data.category_name }}</strong></small>
+                            <input type="hidden" name="category_name" value="{{ data.category_name }}">
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label for="parent_recipe_id" class="form-label fw-semibold">Receita Principal (Opcional)</label>
+                        <select class="form-select" id="parent_recipe_id" name="parent_recipe_id">
+                            <option value="">Nenhuma (Receita Independente)</option>
+                            {% for cand in candidate_parents %}
+                                <option value="{{ cand.id }}" {% if data.parent_recipe_id == cand.id %}selected{% endif %}>
+                                    {{ cand.title }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted d-block mt-1">Selecione caso seja uma subreceita</small>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label for="difficulty" class="form-label fw-semibold">Dificuldade</label>
+                        <select class="form-select" id="difficulty" name="difficulty">
+                            <option value="">Não informada</option>
+                            <option value="facil" {% if data.difficulty == 'facil' %}selected{% endif %}>Fácil</option>
+                            <option value="medio" {% if data.difficulty == 'medio' %}selected{% endif %}>Médio</option>
+                            <option value="dificil" {% if data.difficulty == 'dificil' %}selected{% endif %}>Difícil</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label for="status" class="form-label fw-semibold">Status</label>
+                        <select class="form-select" id="status" name="status">
+                            <option value="nao_testada" {% if data.status == 'nao_testada' %}selected{% endif %}>Não testada</option>
+                            <option value="testada" {% if data.status == 'testada' %}selected{% endif %}>Testada</option>
+                            <option value="aprovada" {% if data.status == 'aprovada' %}selected{% endif %}>Aprovada</option>
+                            <option value="em_ajuste" {% if data.status == 'em_ajuste' %}selected{% endif %}>Em ajuste</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3 d-flex align-items-center mt-md-4 pt-2">
+                        <div class="form-check form-switch fs-5">
+                            <input class="form-check-input" type="checkbox" id="favorite" name="favorite" {% if data.favorite %}checked{% endif %}>
+                            <label class="form-check-label fs-6 fw-semibold text-danger" for="favorite">
+                                <i class="bi bi-heart-fill me-1"></i> Favorita
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Rendimento e Tempos -->
+                    <div class="col-md-3">
+                        <label for="yield_quantity" class="form-label fw-semibold">Rendimento (Qtd)</label>
+                        <input type="number" step="any" class="form-control" id="yield_quantity" name="yield_quantity" value="{{ data.yield_quantity if data.yield_quantity is not none else '' }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="yield_unit" class="form-label fw-semibold">Unidade Rendimento</label>
+                        <input type="text" class="form-control" id="yield_unit" name="yield_unit" value="{{ data.yield_unit or '' }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="prep_minutes" class="form-label fw-semibold">Preparo (min)</label>
+                        <input type="number" class="form-control" id="prep_minutes" name="prep_minutes" value="{{ data.prep_minutes if data.prep_minutes is not none else '' }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="cook_minutes" class="form-label fw-semibold">Cozimento (min)</label>
+                        <input type="number" class="form-control" id="cook_minutes" name="cook_minutes" value="{{ data.cook_minutes if data.cook_minutes is not none else '' }}">
+                    </div>
+
+                    <input type="hidden" id="rest_minutes" name="rest_minutes" value="{{ data.rest_minutes or '' }}">
+                    <input type="hidden" id="source_type" name="source_type" value="{{ data.source_type or '' }}">
+                    <input type="hidden" id="source_url" name="source_url" value="{{ data.source_url or '' }}">
+                    <input type="hidden" id="source_author" name="source_author" value="{{ data.source_author or '' }}">
+                </div>
+
+                <!-- Tags Identificadas -->
+                <div class="mt-4 pt-3 border-top">
+                    <label class="form-label fw-semibold d-block"><i class="bi bi-tags me-1"></i>Tags / Marcadores</label>
+                    <div id="tagsContainer" class="d-flex flex-wrap gap-2 mb-2">
+                        {% for tag in available_tags %}
+                            <div class="tag-badge-wrapper">
+                                <input class="tag-checkbox d-none" type="checkbox" name="tags" value="{{ tag.id }}" id="tag_{{ tag.id }}" {% if tag.name in data.tags %}checked{% endif %}>
+                                <label class="badge rounded-pill p-2 px-3 tag-label border text-dark" for="tag_{{ tag.id }}" style="cursor: pointer;" data-color="{{ tag.color or '#28a745' }}">
+                                    <i class="bi bi-tag-fill me-1"></i> {{ tag.name }}
+                                </label>
+                            </div>
+                        {% endfor %}
+                        <!-- Tags extras reconhecidas que não existem no banco -->
+                        {% for extra_tag in data.tags %}
+                            {% if extra_tag not in (available_tags | map(attribute='name') | list) %}
+                                <div class="tag-badge-wrapper">
+                                    <input class="tag-checkbox d-none" type="checkbox" name="tags" value="{{ extra_tag }}" id="tag_extra_{{ loop.index }}" checked>
+                                    <label class="badge rounded-pill p-2 px-3 tag-label border text-white" for="tag_extra_{{ loop.index }}" style="cursor: pointer; background-color: #28a745;" data-color="#28a745">
+                                        <i class="bi bi-tag-fill me-1"></i> {{ extra_tag }}
+                                    </label>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Ingredientes Interpretados -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                <h5 class="fw-bold mb-0 text-success"><i class="bi bi-basket me-2"></i>Ingredientes Interpretados ({{ data.ingredients|length }})</h5>
+                <button type="button" class="btn btn-success btn-sm" id="btnAddIngredient">
+                    <i class="bi bi-plus-lg me-1"></i> Adicionar Ingrediente
+                </button>
+            </div>
+            <div class="card-body p-4">
+                <div id="ingredientsContainer" class="d-flex flex-column gap-3">
+                    {% for ing in data.ingredients %}
+                        <div class="ingredient-row p-3 bg-light rounded-3 border">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge bg-secondary ing-num">{{ loop.index }}</span>
+                                <div class="btn-group btn-group-sm">
+                                    <button type="button" class="btn btn-outline-secondary btn-move-up" title="Mover para cima"><i class="bi bi-arrow-up"></i></button>
+                                    <button type="button" class="btn btn-outline-secondary btn-move-down" title="Mover para baixo"><i class="bi bi-arrow-down"></i></button>
+                                    <button type="button" class="btn btn-outline-secondary btn-duplicate" title="Duplicar"><i class="bi bi-copy"></i></button>
+                                    <button type="button" class="btn btn-outline-danger btn-remove" title="Remover"><i class="bi bi-trash3"></i></button>
+                                </div>
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-md-2">
+                                    <input type="text" class="form-control form-control-sm ing-group" placeholder="Grupo (ex: Massa)" value="{{ ing.group_name or '' }}">
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="number" step="any" class="form-control form-control-sm ing-quantity" placeholder="Qtd" value="{{ ing.quantity if ing.quantity is not none else '' }}">
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="text" class="form-control form-control-sm ing-unit" placeholder="Unidade" value="{{ ing.unit or '' }}">
+                                </div>
+                                <div class="col-md-3">
+                                    <input type="text" class="form-control form-control-sm ing-name fw-semibold" placeholder="Nome *" value="{{ ing.name or '' }}" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <input type="text" class="form-control form-control-sm ing-notes" placeholder="Complemento" value="{{ ing.notes or '' }}">
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Modo de Preparo Interpretado -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                <h5 class="fw-bold mb-0 text-success"><i class="bi bi-list-ol me-2"></i>Modo de Preparo ({{ data.steps|length }} passos)</h5>
+                <button type="button" class="btn btn-success btn-sm" id="btnAddStep">
+                    <i class="bi bi-plus-lg me-1"></i> Adicionar Passo
+                </button>
+            </div>
+            <div class="card-body p-4">
+                <div id="stepsContainer" class="d-flex flex-column gap-3">
+                    {% for stp in data.steps %}
+                        <div class="step-row p-3 bg-light rounded-3 border">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge bg-primary step-num">Passo {{ loop.index }}</span>
+                                <div class="btn-group btn-group-sm">
+                                    <button type="button" class="btn btn-outline-secondary btn-move-up" title="Mover para cima"><i class="bi bi-arrow-up"></i></button>
+                                    <button type="button" class="btn btn-outline-secondary btn-move-down" title="Mover para baixo"><i class="bi bi-arrow-down"></i></button>
+                                    <button type="button" class="btn btn-outline-secondary btn-duplicate" title="Duplicar"><i class="bi bi-copy"></i></button>
+                                    <button type="button" class="btn btn-outline-danger btn-remove" title="Remover"><i class="bi bi-trash3"></i></button>
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-6">
+                                    <input type="text" class="form-control form-control-sm step-title" placeholder="Título opcional" value="{{ stp.title or '' }}">
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="number" class="form-control form-control-sm step-duration" placeholder="Tempo (min)" value="{{ stp.duration_minutes if stp.duration_minutes is not none else '' }}">
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="number" step="any" class="form-control form-control-sm step-temp" placeholder="Temp." value="{{ stp.temperature if stp.temperature is not none else '' }}">
+                                </div>
+                                <div class="col-md-2">
+                                    <select class="form-select form-select-sm step-temp-unit">
+                                        <option value="C" {% if stp.temperature_unit == 'C' %}selected{% endif %}>°C</option>
+                                        <option value="F" {% if stp.temperature_unit == 'F' %}selected{% endif %}>°F</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <textarea class="form-control form-control-sm step-instructions" rows="2" placeholder="Instrução do passo *" required>{{ stp.instructions or '' }}</textarea>
+                            </div>
+                            <div>
+                                <input type="text" class="form-control form-control-sm step-notes text-muted" placeholder="Observação..." value="{{ stp.notes or '' }}">
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Dicas Interpretadas -->
+        {% if data.tips %}
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                    <h5 class="fw-bold mb-0 text-success"><i class="bi bi-lightbulb me-2"></i>Dicas Identificadas</h5>
+                    <button type="button" class="btn btn-success btn-sm" id="btnAddTip">
+                        <i class="bi bi-plus-lg me-1"></i> Adicionar Dica
+                    </button>
+                </div>
+                <div class="card-body p-4">
+                    <div id="tipsContainer" class="d-flex flex-column gap-3">
+                        {% for tp in data.tips %}
+                            <div class="tip-row p-3 bg-light rounded-3 border">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-warning text-dark tip-num">#{{ loop.index }}</span>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-danger btn-remove" title="Remover"><i class="bi bi-trash3"></i></button>
+                                    </div>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-md-3">
+                                        <select class="form-select form-select-sm tip-type">
+                                            <option value="dica" {% if tp.type == 'dica' %}selected{% endif %}>Dica</option>
+                                            <option value="substituicao" {% if tp.type == 'substituicao' %}selected{% endif %}>Substituição</option>
+                                            <option value="conservacao" {% if tp.type == 'conservacao' %}selected{% endif %}>Conservação</option>
+                                            <option value="congelamento" {% if tp.type == 'congelamento' %}selected{% endif %}>Congelamento</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-9">
+                                        <input type="text" class="form-control form-control-sm tip-content" placeholder="Conteúdo *" value="{{ tp.content or '' }}" required>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div id="tipsContainer" class="d-none"></div>
+        {% endif %}
+
+        <!-- Botões de Ação Final (§11.4 e §11.7) -->
+        <div class="d-flex justify-content-between align-items-center mb-5 pb-3">
+            <a href="{{ url_for('imports.index') }}" class="btn btn-outline-secondary px-4">
+                Cancelar e Descartar
+            </a>
+            <button type="submit" class="btn btn-success btn-lg px-5 fw-bold shadow">
+                <i class="bi bi-check-circle-fill me-2"></i> Confirmar e Salvar Receita
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Templates ocultos para JS -->
+<template id="ingredientTemplate">
+    <div class="ingredient-row p-3 bg-light rounded-3 border">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-secondary ing-num">1</span>
+            <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary btn-move-up" title="Mover para cima"><i class="bi bi-arrow-up"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-move-down" title="Mover para baixo"><i class="bi bi-arrow-down"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-duplicate" title="Duplicar"><i class="bi bi-copy"></i></button>
+                <button type="button" class="btn btn-outline-danger btn-remove" title="Remover"><i class="bi bi-trash3"></i></button>
+            </div>
+        </div>
+        <div class="row g-2">
+            <div class="col-md-2"><input type="text" class="form-control form-control-sm ing-group" placeholder="Grupo"></div>
+            <div class="col-md-2"><input type="number" step="any" class="form-control form-control-sm ing-quantity" placeholder="Qtd"></div>
+            <div class="col-md-2"><input type="text" class="form-control form-control-sm ing-unit" placeholder="Unidade"></div>
+            <div class="col-md-3"><input type="text" class="form-control form-control-sm ing-name fw-semibold" placeholder="Nome *" required></div>
+            <div class="col-md-3"><input type="text" class="form-control form-control-sm ing-notes" placeholder="Complemento"></div>
+        </div>
+    </div>
+</template>
+
+<template id="stepTemplate">
+    <div class="step-row p-3 bg-light rounded-3 border">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-primary step-num">Passo 1</span>
+            <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary btn-move-up"><i class="bi bi-arrow-up"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-move-down"><i class="bi bi-arrow-down"></i></button>
+                <button type="button" class="btn btn-outline-danger btn-remove"><i class="bi bi-trash3"></i></button>
+            </div>
+        </div>
+        <div class="mb-2">
+            <textarea class="form-control form-control-sm step-instructions" rows="2" placeholder="Instrução do passo *" required></textarea>
+        </div>
+    </div>
+</template>
+
+<template id="tipTemplate">
+    <div class="tip-row p-3 bg-light rounded-3 border">
+        <div class="row g-2">
+            <div class="col-md-3">
+                <select class="form-select form-select-sm tip-type">
+                    <option value="dica">Dica</option>
+                    <option value="substituicao">Substituição</option>
+                    <option value="conservacao">Conservação</option>
+                </select>
+            </div>
+            <div class="col-md-8"><input type="text" class="form-control form-control-sm tip-content" placeholder="Conteúdo *" required></div>
+            <div class="col-md-1"><button type="button" class="btn btn-outline-danger btn-sm btn-remove"><i class="bi bi-trash3"></i></button></div>
+        </div>
+    </div>
+</template>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/recipe-form.js') }}"></script>
+{% endblock %}

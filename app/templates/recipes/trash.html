@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Lixeira - Minhas Receitas{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold m-0"><i class="bi bi-trash3 text-danger me-2"></i>Lixeira</h2>
+            <small class="text-muted">Receitas excluídas logicamente (§13). Elas permanecem aqui até serem restauradas ou excluídas definitivamente.</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            {% if recipes %}
+                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#emptyTrashModal">
+                    <i class="bi bi-trash-fill me-1"></i> Esvaziar Lixeira
+                </button>
+            {% endif %}
+            <a href="{{ url_for('recipes.list_recipes') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Voltar à Biblioteca
+            </a>
+        </div>
+    </div>
+
+    {% if recipes %}
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" style="width: 80px;">Imagem</th>
+                            <th scope="col">Título</th>
+                            <th scope="col">Data de Exclusão</th>
+                            <th scope="col" class="text-end">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for recipe in recipes %}
+                            <tr>
+                                <td>
+                                    {% if recipe.cover_image %}
+                                        <img src="/uploads/{{ recipe.cover_image.file_path }}" class="rounded-2" style="width: 50px; height: 50px; object-fit: cover;" alt="{{ recipe.title }}">
+                                    {% else %}
+                                        <img src="{{ url_for('static', filename='images/default-recipe.webp') }}" class="rounded-2" style="width: 50px; height: 50px; object-fit: cover;" alt="Padrão">
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="fw-bold text-dark">{{ recipe.title }}</div>
+                                    {% if recipe.category %}
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis small">{{ recipe.category.name }}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-muted small">
+                                    {{ recipe.deleted_at.strftime('%d/%m/%Y às %H:%M') if recipe.deleted_at else '-' }}
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1">
+                                        <!-- Restaurar -->
+                                        <form action="{{ url_for('recipes.restore_recipe', id=recipe.id) }}" method="POST" class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-success btn-sm" title="Restaurar Receita">
+                                                <i class="bi bi-arrow-counterclockwise me-1"></i> Restaurar
+                                            </button>
+                                        </form>
+
+                                        <!-- Excluir Definitivamente (Modal trigger) -->
+                                        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deletePermanentModal-{{ recipe.id }}" title="Excluir Definitivamente">
+                                            <i class="bi bi-x-octagon me-1"></i> Excluir
+                                        </button>
+                                    </div>
+
+                                    <!-- Modal de Exclusão Definitiva Individual -->
+                                    <div class="modal fade text-start" id="deletePermanentModal-{{ recipe.id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog modal-dialog-centered">
+                                            <div class="modal-content border-0 shadow">
+                                                <div class="modal-header border-bottom-0">
+                                                    <h5 class="modal-title text-danger fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>Excluir Definitivamente</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <p class="mb-2">Tem certeza de que deseja excluir permanentemente <strong>"{{ recipe.title }}"</strong>?</p>
+                                                    <div class="alert alert-danger py-2 small mb-0">
+                                                        <i class="bi bi-shield-slash me-1"></i> Esta ação é irreversível. Todos os ingredientes, passos e fotos desta receita serão apagados permanentemente.
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer border-top-0">
+                                                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                                                    <form action="{{ url_for('recipes.permanent_delete_recipe', id=recipe.id) }}" method="POST">
+                                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                        <button type="submit" class="btn btn-danger btn-sm">
+                                                            Sim, Excluir Definitivamente
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Modal Esvaziar Lixeira Inteira -->
+        <div class="modal fade" id="emptyTrashModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow">
+                    <div class="modal-header border-bottom-0">
+                        <h5 class="modal-title text-danger fw-bold"><i class="bi bi-radioactive me-2"></i>Esvaziar Lixeira</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-2">Deseja apagar <strong>todas</strong> as receitas que estão na lixeira?</p>
+                        <div class="alert alert-danger py-2 small mb-0">
+                            <i class="bi bi-exclamation-octagon-fill me-1"></i> Atenção: Todas as receitas da lixeira e seus dados serão destruídos permanentemente.
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top-0">
+                        <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                        <form action="{{ url_for('recipes.empty_trash') }}" method="POST">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger btn-sm">
+                                Sim, Esvaziar Tudo
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
+            <i class="bi bi-trash3 display-3 mb-3 text-secondary opacity-50"></i>
+            <h5>A lixeira está vazia</h5>
+            <p class="mb-0">Nenhuma receita foi excluída.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

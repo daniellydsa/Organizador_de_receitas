@@ -1,0 +1,75 @@
+:root {
+    --primary-herb: #2d6a4f;
+    --primary-herb-dark: #1b4332;
+    --primary-herb-light: #40916c;
+    --accent-warm: #d8f3dc;
+    --accent-orange: #e76f51;
+    --bg-main: #f8f9fa;
+    --card-radius: 12px;
+}
+
+body {
+    background-color: var(--bg-main);
+    color: #333333;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.6;
+}
+
+/* Navbar */
+.bg-herb {
+    background-color: var(--primary-herb) !important;
+}
+
+.navbar .nav-link {
+    color: rgba(255, 255, 255, 0.9);
+    font-weight: 500;
+    transition: color 0.15s ease-in-out;
+}
+
+.navbar .nav-link:hover,
+.navbar .nav-link.active {
+    color: #ffffff;
+}
+
+/* Cartão Destaque da Home */
+.hero-card {
+    background: linear-gradient(135deg, var(--primary-herb) 0%, var(--primary-herb-light) 100%);
+}
+
+/* Cartões de Receitas */
+.recipe-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    border-radius: var(--card-radius);
+}
+
+.recipe-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12) !important;
+}
+
+.recipe-card-img {
+    height: 180px;
+    object-fit: cover;
+    background-color: #e9ecef;
+}
+
+/* Atalhos Rápidos */
+.quick-shortcut {
+    transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.quick-shortcut:hover {
+    transform: translateY(-2px);
+    background-color: #ffffff;
+}
+
+/* Badges e Tags */
+.category-badge:hover {
+    background-color: var(--accent-warm) !important;
+    border-color: var(--primary-herb-light) !important;
+}
+
+/* Utilidades */
+.opacity-90 {
+    opacity: 0.9;
+}

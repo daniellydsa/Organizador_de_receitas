@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Organizador de Receitas{% endblock %}</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="bg-light d-flex flex-column min-vh-100">
+    <!-- Barra de Navegação Superior Principal -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-herb shadow-sm sticky-top">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center fw-bold" href="{{ url_for('main.index') }}">
+                <i class="bi bi-book-half me-2 fs-4"></i>
+                <span>Minhas Receitas</span>
+            </a>
+            
+            <!-- Botão do Menu Lateral Offcanvas no Celular (§16) -->
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileOffcanvasNav" aria-controls="mobileOffcanvasNav" aria-label="Abrir menu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <!-- Links no Desktop -->
+            <div class="collapse navbar-collapse d-none d-lg-block" id="navbarMain">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('recipes.list_recipes') }}">
+                            <i class="bi bi-journal-text me-1"></i> Receitas
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('categories.list_categories') }}">
+                            <i class="bi bi-folder me-1"></i> Categorias
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('tags.list_tags') }}">
+                            <i class="bi bi-tags me-1"></i> Tags
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('recipes.list_recipes', favorite='1') }}">
+                            <i class="bi bi-heart-fill text-danger me-1"></i> Favoritas
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('recipes.list_recipes', status='nao_testada') }}">
+                            <i class="bi bi-hourglass-split me-1"></i> Para Fazer
+                        </a>
+                    </li>
+                </ul>
+
+                <ul class="navbar-nav ms-auto align-items-lg-center">
+                    <li class="nav-item me-lg-2">
+                        <a class="btn btn-warning btn-sm text-dark fw-semibold" href="/recipes/new">
+                            <i class="bi bi-plus-circle me-1"></i> Adicionar Receita
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('imports.index') }}" title="Importar Receitas">
+                            <i class="bi bi-box-arrow-in-down me-1"></i> Importar
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/recipes/trash" title="Lixeira">
+                            <i class="bi bi-trash3 me-1"></i> Lixeira
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('settings.index') }}" title="Configurações">
+                            <i class="bi bi-gear me-1"></i> Configurações
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Menu Offcanvas Mobile (§16) -->
+    <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileOffcanvasNav" aria-labelledby="mobileOffcanvasLabel">
+        <div class="offcanvas-header bg-herb text-white">
+            <h5 class="offcanvas-title d-flex align-items-center fw-bold" id="mobileOffcanvasLabel">
+                <i class="bi bi-book-half me-2"></i> Minhas Receitas
+            </h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column justify-content-between p-3">
+            <ul class="nav flex-column gap-1">
+                <li class="nav-item">
+                    <a class="nav-link text-dark py-2 px-3 rounded-3" href="{{ url_for('main.index') }}">
+                        <i class="bi bi-house-door text-success me-2 fs-5"></i> Início
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark py-2 px-3 rounded-3" href="{{ url_for('recipes.list_recipes') }}">
+                        <i class="bi bi-journal-text text-success me-2 fs-5"></i> Todas as Receitas
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark py-2 px-3 rounded-3" href="{{ url_for('categories.list_categories') }}">
+                        <i class="bi bi-folder text-success me-2 fs-5"></i> Categorias
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark py-2 px-3 rounded-3" href="{{ url_for('tags.list_tags') }}">
+                        <i class="bi bi-tags text-success me-2 fs-5"></i> Tags
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark py-2 px-3 rounded-3" href="{{ url_for('recipes.list_recipes', favorite='1') }}">
+                        <i class="bi bi-heart-fill text-danger me-2 fs-5"></i> Favoritas
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark py-2 px-3 rounded-3" href="{{ url_for('recipes.list_recipes', status='nao_testada') }}">
+                        <i class="bi bi-hourglass-split text-warning me-2 fs-5"></i> Para Fazer
+                    </a>
+                </li>
+                <hr class="my-2 text-muted">
+                <li class="nav-item">
+                    <a class="nav-link text-dark py-2 px-3 rounded-3" href="{{ url_for('imports.index') }}">
+                        <i class="bi bi-box-arrow-in-down text-primary me-2 fs-5"></i> Importar Receitas
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark py-2 px-3 rounded-3" href="/recipes/trash">
+                        <i class="bi bi-trash3 text-danger me-2 fs-5"></i> Lixeira
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark py-2 px-3 rounded-3" href="{{ url_for('settings.index') }}">
+                        <i class="bi bi-gear text-secondary me-2 fs-5"></i> Configurações & Backups
+                    </a>
+                </li>
+            </ul>
+
+            <div class="mt-4 pt-3 border-top">
+                <a href="/recipes/new" class="btn btn-warning w-100 py-2 fw-bold text-dark d-flex align-items-center justify-content-center">
+                    <i class="bi bi-plus-circle me-2 fs-5"></i> Adicionar Nova Receita
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mensagens Flash -->
+    <div class="container mt-3">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible fade show shadow-sm" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-grow-1">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="bg-white border-top py-3 mt-4 text-center text-muted small">
+        <div class="container">
+            <span>Sistema de Gerenciamento de Receitas &bull; Funciona Offline &bull; Dados Locais</span>
+        </div>
+    </footer>
+
+    <!-- Barra de Navegação Inferior Móvel (§16) -->
+    <nav class="mobile-bottom-nav d-md-none">
+        <a href="{{ url_for('recipes.list_recipes') }}" class="nav-item-btn" title="Receitas">
+            <i class="bi bi-journal-text"></i>
+            <span>Receitas</span>
+        </a>
+        <a href="{{ url_for('recipes.list_recipes') }}?focus=search" class="nav-item-btn" title="Pesquisar">
+            <i class="bi bi-search"></i>
+            <span>Buscar</span>
+        </a>
+        <a href="/recipes/new" class="nav-item-btn nav-btn-highlight" title="Nova Receita">
+            <i class="bi bi-plus-lg"></i>
+        </a>
+        <a href="{{ url_for('recipes.list_recipes', favorite='1') }}" class="nav-item-btn" title="Favoritas">
+            <i class="bi bi-heart"></i>
+            <span>Favoritas</span>
+        </a>
+        <button type="button" class="nav-item-btn border-0 bg-transparent" data-bs-toggle="offcanvas" data-bs-target="#mobileOffcanvasNav" title="Mais opções">
+            <i class="bi bi-grid"></i>
+            <span>Mais</span>
+        </button>
+    </nav>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

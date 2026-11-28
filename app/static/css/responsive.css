@@ -1,0 +1,120 @@
+/* Responsividade e Mobile-First (§16) */
+
+/* Barra de Navegação Inferior Móvel */
+.mobile-bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 1030;
+    height: 60px;
+    background-color: #ffffff;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06);
+}
+
+.mobile-bottom-nav .nav-item-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    text-decoration: none;
+    font-size: 0.72rem;
+    font-weight: 500;
+    padding: 6px 12px;
+    min-width: 60px;
+    min-height: 44px; /* Área mínima de toque */
+    transition: color 0.15s ease-in-out;
+}
+
+.mobile-bottom-nav .nav-item-btn i {
+    font-size: 1.25rem;
+    margin-bottom: 2px;
+}
+
+.mobile-bottom-nav .nav-item-btn:hover,
+.mobile-bottom-nav .nav-item-btn.active {
+    color: var(--primary-herb, #2d6a4f);
+}
+
+.mobile-bottom-nav .nav-btn-highlight {
+    background-color: var(--primary-herb, #2d6a4f);
+    color: #ffffff !important;
+    border-radius: 50%;
+    width: 48px;
+    height: 48px;
+    margin-top: -16px;
+    box-shadow: 0 4px 10px rgba(45, 106, 79, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mobile-bottom-nav .nav-btn-highlight i {
+    font-size: 1.5rem;
+    margin-bottom: 0;
+}
+
+/* Espaçamento extra no rodapé em celulares para não sobrepor a barra móvel */
+@media (max-width: 767.98px) {
+    body {
+        padding-bottom: 70px;
+    }
+
+    footer {
+        margin-bottom: 15px;
+    }
+
+    .hero-card {
+        padding: 1.5rem !important;
+    }
+
+    .hero-card h1 {
+        font-size: 1.6rem;
+    }
+
+    .hero-card .lead {
+        font-size: 0.95rem;
+    }
+
+    .recipe-card-img {
+        height: 160px;
+    }
+
+    /* Área de toque e botões */
+    .btn, .form-control, .form-select {
+        min-height: 44px;
+    }
+
+    .recipe-detail-img {
+        max-height: 280px;
+        width: 100%;
+        object-fit: cover;
+    }
+}
+
+/* Tablets (768px a 991px) */
+@media (min-width: 768px) and (max-width: 991.98px) {
+    .recipe-card-img {
+        height: 170px;
+    }
+
+    .recipe-detail-img {
+        max-height: 380px;
+    }
+}
+
+/* Desktops (>= 992px) */
+@media (min-width: 992px) {
+    .recipe-card-img {
+        height: 190px;
+    }
+
+    .recipe-detail-img {
+        max-height: 450px;
+    }
+}

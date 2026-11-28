@@ -1,0 +1,31 @@
+# Ambientes virtuais
+venv/
+.env
+.venv
+ENV/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Banco de dados e uploads locais (não versionar dados do usuário)
+instance/
+instance/*
+instance/recipes.db
+instance/uploads/
+instance/*.db
+backups/
+backups/*
+backups/*.zip
+backups/*.db
+
+# Logs
+*.log
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo

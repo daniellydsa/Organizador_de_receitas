@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Importar Receitas - Minhas Receitas{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width: 900px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold m-0"><i class="bi bi-box-arrow-in-down text-success me-2"></i>Importação de Receitas</h2>
+            <small class="text-muted">Cadastre receitas a partir de arquivos JSON, Markdown ou texto simples colado (§11).</small>
+        </div>
+        <a href="{{ url_for('recipes.list_recipes') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Biblioteca
+        </a>
+    </div>
+
+    <!-- Navegação por Abas (Arquivo vs Texto) -->
+    <ul class="nav nav-pills mb-4 nav-justified bg-white p-2 rounded-4 shadow-sm border" id="importTab" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active fw-bold" id="file-tab" data-bs-toggle="pill" data-bs-target="#filePanel" type="button" role="tab">
+                <i class="bi bi-file-earmark-code me-1"></i> Arquivo (JSON ou Markdown)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-bold" id="text-tab" data-bs-toggle="pill" data-bs-target="#textPanel" type="button" role="tab">
+                <i class="bi bi-clipboard-plus me-1"></i> Colar Texto Livre
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="importTabContent">
+        <!-- Aba 1: Enviar Arquivo -->
+        <div class="tab-pane fade show active" id="filePanel" role="tabpanel">
+            <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
+                <form action="{{ url_for('imports.parse_content') }}" method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="source_type" value="file">
+
+                    <div class="text-center mb-4">
+                        <i class="bi bi-cloud-arrow-up display-2 text-success opacity-75"></i>
+                        <h4 class="fw-bold mt-2">Selecione o arquivo da receita</h4>
+                        <p class="text-muted small">Suporte a arquivos <code>.json</code> estruturados ou <code>.md</code> em Markdown.</p>
+                    </div>
+
+                    <div class="mb-4">
+                        <input class="form-control form-control-lg" type="file" name="import_file" accept=".json,.md,.markdown" required>
+                    </div>
+
+                    <div class="alert alert-light border rounded-3 small text-muted mb-4">
+                        <div class="fw-bold text-dark mb-1"><i class="bi bi-info-circle me-1"></i>Como funciona a importação?</div>
+                        O sistema irá interpretar automaticamente o título, ingredientes, passos, dicas e categoria.
+                        Na próxima tela você poderá <strong>revisar e ajustar todos os dados</strong> antes de salvar definitivamente no banco (§11.4).
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success btn-lg fw-bold shadow-sm">
+                            <i class="bi bi-search me-1"></i> Ler e Revisar Receita
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Aba 2: Colar Texto -->
+        <div class="tab-pane fade" id="textPanel" role="tabpanel">
+            <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
+                <form action="{{ url_for('imports.parse_content') }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="source_type" value="text">
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Cole o texto da receita abaixo (§11.6)</label>
+                        <textarea name="pasted_text" class="form-control" rows="12" placeholder="Cole aqui o texto da receita... O interpretador tentará identificar automaticamente título, ingredientes e modo de preparo." required></textarea>
+                    </div>
+
+                    <div class="alert alert-light border rounded-3 small text-muted mb-4">
+                        <i class="bi bi-lightbulb me-1"></i> Dica: Textos com linhas iniciadas por "Ingredientes:" e "Modo de preparo:" facilitam o reconhecimento automático. Trechos não identificados serão preservados para sua revisão.
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success btn-lg fw-bold shadow-sm">
+                            <i class="bi bi-search me-1"></i> Interpretar e Revisar Texto
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

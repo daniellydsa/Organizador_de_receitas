@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Página Não Encontrada (404) - Minhas Receitas{% endblock %}
+
+{% block content %}
+<div class="container py-5 text-center">
+    <div class="py-5">
+        <i class="bi bi-compass display-1 text-muted opacity-50 mb-3"></i>
+        <h1 class="display-5 fw-bold">404 - Página Não Encontrada</h1>
+        <p class="lead text-muted mb-4">A receita ou página que você está procurando não existe ou foi removida.</p>
+        <a href="{{ url_for('main.index') }}" class="btn btn-success px-4">
+            <i class="bi bi-house me-1"></i> Voltar para a Página Inicial
+        </a>
+    </div>
+</div>
+{% endblock %}

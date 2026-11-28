@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+
+{% block title %}Biblioteca de Receitas - Minhas Receitas{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Cabeçalho e Barra de Ações -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold m-0"><i class="bi bi-journal-text text-success me-2"></i>Biblioteca de Receitas</h2>
+            <small class="text-muted">Total de {{ pagination.total }} receita{{ 's' if pagination.total != 1 else '' }} encontrada{{ 's' if pagination.total != 1 else '' }}.</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <!-- Alternador de Visualização Grade / Lista (§9.1) -->
+            <div class="btn-group btn-group-sm border rounded-3 p-1 bg-white shadow-sm" role="group">
+                <a href="{{ url_for('recipes.list_recipes', view='grid', q=search_query, category_id=current_category, status=current_status, difficulty=current_difficulty, favorite=current_favorite, sort=current_sort, recipe_type=current_recipe_type, ingredients=current_ingredients, ingredient_mode=current_ingredient_mode, tag_mode=current_tag_mode, tag_ids=current_tag_ids) }}" 
+                   class="btn btn-sm {{ 'btn-success' if current_view != 'list' else 'btn-light text-muted' }}" title="Visualização em Grade">
+                    <i class="bi bi-grid-3x3-gap-fill"></i>
+                </a>
+                <a href="{{ url_for('recipes.list_recipes', view='list', q=search_query, category_id=current_category, status=current_status, difficulty=current_difficulty, favorite=current_favorite, sort=current_sort, recipe_type=current_recipe_type, ingredients=current_ingredients, ingredient_mode=current_ingredient_mode, tag_mode=current_tag_mode, tag_ids=current_tag_ids) }}" 
+                   class="btn btn-sm {{ 'btn-success' if current_view == 'list' else 'btn-light text-muted' }}" title="Visualização em Lista Compacta">
+                    <i class="bi bi-list-ul"></i>
+                </a>
+            </div>
+
+            <a href="{{ url_for('recipes.create_recipe') }}" class="btn btn-success fw-semibold shadow-sm">
+                <i class="bi bi-plus-lg me-1"></i> Nova Receita
+            </a>
+        </div>
+    </div>
+
+    <!-- Barra de Filtros e Busca Rápida (§8.3, §8.4, §8.5, §8.6) -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3">
+            <form action="{{ url_for('recipes.list_recipes') }}" method="GET" id="searchFilterForm">
+                <input type="hidden" name="view" value="{{ current_view }}">
+
+                <!-- Linha 1: Busca e Filtros Imediatos -->
+                <div class="row g-2 align-items-center">
+                    <!-- Campo de Busca Global Multi-campo (§8.1) -->
+                    <div class="col-md-4">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                            <input type="text" name="q" class="form-control border-start-0" placeholder="Buscar por título, ingrediente, tag..." value="{{ search_query or '' }}">
+                        </div>
+                    </div>
+
+                    <!-- Filtro por Categoria Hierárquica -->
+                    <div class="col-6 col-md-2">
+                        <select name="category_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">Todas as Categorias</option>
+                            {% for cat_id, cat_name in categories %}
+                                <option value="{{ cat_id }}" {% if current_category == cat_id %}selected{% endif %}>{{ cat_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Filtro por Status -->
+                    <div class="col-6 col-md-2">
+                        <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">Todos os Status</option>
+                            <option value="nao_testada" {% if current_status == 'nao_testada' %}selected{% endif %}>Não testada</option>
+                            <option value="testada" {% if current_status == 'testada' %}selected{% endif %}>Testada</option>
+                            <option value="aprovada" {% if current_status == 'aprovada' %}selected{% endif %}>Aprovada</option>
+                            <option value="em_ajuste" {% if current_status == 'em_ajuste' %}selected{% endif %}>Em ajuste</option>
+                        </select>
+                    </div>
+
+                    <!-- Ordenação (§8.6) -->
+                    <div class="col-6 col-md-2">
+                        <select name="sort" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="recent" {% if current_sort == 'recent' %}selected{% endif %}>Mais recentes</option>
+                            <option value="oldest" {% if current_sort == 'oldest' %}selected{% endif %}>Mais antigas</option>
+                            <option value="az" {% if current_sort == 'az' %}selected{% endif %}>Nome A–Z</option>
+                            <option value="za" {% if current_sort == 'za' %}selected{% endif %}>Nome Z–A</option>
+                            <option value="updated" {% if current_sort == 'updated' %}selected{% endif %}>Última atualização</option>
+                            <option value="shortest_time" {% if current_sort == 'shortest_time' %}selected{% endif %}>Menor tempo</option>
+                            <option value="longest_time" {% if current_sort == 'longest_time' %}selected{% endif %}>Maior tempo</option>
+                            <option value="favorite" {% if current_sort == 'favorite' %}selected{% endif %}>Favoritas primeiro</option>
+                        </select>
+                    </div>
+
+                    <!-- Ações: Filtrar e Avançado -->
+                    <div class="col-6 col-md-2 d-flex gap-1">
+                        <button type="submit" class="btn btn-outline-success btn-sm flex-grow-1">Buscar</button>
+                        <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#advancedFilters" aria-expanded="false" title="Mais filtros">
+                            <i class="bi bi-sliders"></i>
+                        </button>
+                        {% if search_query or current_category or current_status or current_favorite or current_difficulty or current_tag_ids or current_ingredients or (current_sort and current_sort != 'recent') or (current_recipe_type and current_recipe_type != 'all') %}
+                            <a href="{{ url_for('recipes.list_recipes', view=current_view) }}" class="btn btn-outline-danger btn-sm" title="Limpar filtros">
+                                <i class="bi bi-x-lg"></i>
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Linha 2: Filtros Avançados Colapsáveis (§8.4 e §8.5) -->
+                <div class="collapse {% if current_difficulty or current_favorite or current_recipe_type != 'all' or current_tag_ids or current_ingredients %}show{% endif %} mt-3 pt-3 border-top" id="advancedFilters">
+                    <div class="row g-3">
+                        <!-- Busca por Múltiplos Ingredientes (§8.4) -->
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-muted d-flex justify-content-between">
+                                <span><i class="bi bi-basket me-1"></i>Filtrar por Ingredientes</span>
+                                <span>
+                                    <div class="form-check form-check-inline m-0">
+                                        <input class="form-check-input" type="radio" name="ingredient_mode" id="ingModeAll" value="all" {% if current_ingredient_mode != 'any' %}checked{% endif %}>
+                                        <label class="form-check-label small" for="ingModeAll">Todos (AND)</label>
+                                    </div>
+                                    <div class="form-check form-check-inline m-0">
+                                        <input class="form-check-input" type="radio" name="ingredient_mode" id="ingModeAny" value="any" {% if current_ingredient_mode == 'any' %}checked{% endif %}>
+                                        <label class="form-check-label small" for="ingModeAny">Qualquer (OR)</label>
+                                    </div>
+                                </span>
+                            </label>
+                            <input type="text" name="ingredients" class="form-control form-control-sm" placeholder="Ex.: frango, batata, creme de leite (separados por vírgula)" value="{{ current_ingredients or '' }}">
+                        </div>
+
+                        <!-- Tipo de Receita, Dificuldade e Favoritas -->
+                        <div class="col-md-2 col-6">
+                            <label class="form-label small fw-semibold text-muted">Tipo de Receita</label>
+                            <select name="recipe_type" class="form-select form-select-sm">
+                                <option value="all" {% if current_recipe_type == 'all' %}selected{% endif %}>Todas</option>
+                                <option value="main" {% if current_recipe_type == 'main' %}selected{% endif %}>Apenas Principais</option>
+                                <option value="subrecipe" {% if current_recipe_type == 'subrecipe' %}selected{% endif %}>Apenas Subreceitas</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-2 col-6">
+                            <label class="form-label small fw-semibold text-muted">Dificuldade</label>
+                            <select name="difficulty" class="form-select form-select-sm">
+                                <option value="">Todas</option>
+                                <option value="facil" {% if current_difficulty == 'facil' %}selected{% endif %}>Fácil</option>
+                                <option value="medio" {% if current_difficulty == 'medio' %}selected{% endif %}>Médio</option>
+                                <option value="dificil" {% if current_difficulty == 'dificil' %}selected{% endif %}>Difícil</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-2 d-flex align-items-end">
+                            <div class="form-check pb-1">
+                                <input class="form-check-input" type="checkbox" name="favorite" value="1" id="favFilter" {% if current_favorite in ['1', 1, True, 'true'] %}checked{% endif %}>
+                                <label class="form-check-label small fw-bold text-danger" for="favFilter">
+                                    <i class="bi bi-heart-fill me-1"></i> Apenas Favoritas
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Tags com AND/OR (§7.4 e §8.5) -->
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold text-muted d-flex justify-content-between mb-2">
+                                <span><i class="bi bi-tags me-1"></i>Filtrar por Tags</span>
+                                <span>
+                                    <div class="form-check form-check-inline m-0">
+                                        <input class="form-check-input" type="radio" name="tag_mode" id="tagModeAny" value="any" {% if current_tag_mode != 'all' %}checked{% endif %}>
+                                        <label class="form-check-label small" for="tagModeAny">Qualquer tag (OR)</label>
+                                    </div>
+                                    <div class="form-check form-check-inline m-0">
+                                        <input class="form-check-input" type="radio" name="tag_mode" id="tagModeAll" value="all" {% if current_tag_mode == 'all' %}checked{% endif %}>
+                                        <label class="form-check-label small" for="tagModeAll">Todas as tags (AND)</label>
+                                    </div>
+                                </span>
+                            </label>
+                            <div class="d-flex flex-wrap gap-1">
+                                {% for tag in available_tags %}
+                                    <div class="form-check p-0 m-0">
+                                        <input class="d-none" type="checkbox" name="tag_ids" value="{{ tag.id }}" id="filter_tag_{{ tag.id }}" {% if tag.id in current_tag_ids %}checked{% endif %} onchange="this.nextElementSibling.classList.toggle('opacity-50'); this.form.submit();">
+                                        <label class="badge rounded-pill border cursor-pointer {% if tag.id not in current_tag_ids %}opacity-50 bg-light text-dark{% else %}text-white{% endif %}" 
+                                               for="filter_tag_{{ tag.id }}" 
+                                               style="{% if tag.id in current_tag_ids %}background-color: {{ tag.color or '#28a745' }}; border-color: {{ tag.color or '#28a745' }};{% endif %} cursor: pointer;">
+                                            <i class="bi bi-tag-fill me-1"></i>{{ tag.name }}
+                                        </label>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Resultados: Modo Grade (§9.1 e §9.2) -->
+    {% if recipes %}
+        {% if current_view == 'list' %}
+            <!-- Modo Lista Compacta (§9.1) -->
+            <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small">
+                            <tr>
+                                <th style="width: 70px;">Capa</th>
+                                <th>Receita</th>
+                                <th>Categoria</th>
+                                <th>Tags</th>
+                                <th>Tempo</th>
+                                <th>Rendimento</th>
+                                <th>Status</th>
+                                <th style="width: 60px;" class="text-center">Fav</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for recipe in recipes %}
+                                <tr>
+                                    <td>
+                                        {% if recipe.cover_image %}
+                                            <img src="/uploads/{{ recipe.cover_image.thumbnail_path or recipe.cover_image.file_path }}" class="rounded-2" style="width: 50px; height: 50px; object-fit: cover;" alt="{{ recipe.title }}">
+                                        {% else %}
+                                            <img src="{{ url_for('static', filename='images/default-recipe.webp') }}" class="rounded-2" style="width: 50px; height: 50px; object-fit: cover;" alt="Padrão">
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="{{ url_for('recipes.detail', id=recipe.id) }}" class="fw-bold text-dark text-decoration-none">
+                                            {{ recipe.title }}
+                                        </a>
+                                        {% if recipe.parent_recipe_id %}
+                                            <small class="badge bg-light text-secondary border ms-1"><i class="bi bi-diagram-3"></i> Subreceita</small>
+                                        {% elif recipe.active_subrecipes %}
+                                            <small class="badge bg-light text-success border ms-1"><i class="bi bi-diagram-2"></i> {{ recipe.active_subrecipes|length }} variações</small>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if recipe.category %}
+                                            <span class="badge bg-secondary-subtle text-secondary-emphasis small">{{ recipe.category.name }}</span>
+                                        {% else %}
+                                            <span class="text-muted small">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            {% for tag in recipe.tags[:2] %}
+                                                <span class="badge rounded-pill text-white" style="background-color: {{ tag.color or '#28a745' }}; font-size: 0.65rem;">
+                                                    {{ tag.name }}
+                                                </span>
+                                            {% endfor %}
+                                        </div>
+                                    </td>
+                                    <td class="small text-muted">
+                                        {% if recipe.total_minutes %}{{ recipe.total_minutes }} min{% else %}-{% endif %}
+                                    </td>
+                                    <td class="small text-muted">
+                                        {% if recipe.yield_quantity %}{{ recipe.yield_quantity|int if recipe.yield_quantity.is_integer() else recipe.yield_quantity }} {{ recipe.yield_unit or '' }}{% else %}-{% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-light text-muted border small">{{ recipe.status }}</span>
+                                    </td>
+                                    <td class="text-center">
+                                        {% if recipe.favorite %}
+                                            <i class="bi bi-heart-fill text-danger"></i>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% else %}
+            <!-- Modo Grade de Cards (§9.2) -->
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4 mb-4">
+                {% for recipe in recipes %}
+                    <div class="col">
+                        <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden recipe-card">
+                            <!-- Imagem de Capa -->
+                            {% if recipe.cover_image %}
+                                <img src="/uploads/{{ recipe.cover_image.thumbnail_path or recipe.cover_image.file_path }}" class="card-img-top recipe-card-img" alt="{{ recipe.title }}">
+                            {% else %}
+                                <img src="{{ url_for('static', filename='images/default-recipe.webp') }}" class="card-img-top recipe-card-img" alt="Receita padrão">
+                            {% endif %}
+
+                            <div class="card-body d-flex flex-column justify-content-between p-3">
+                                <div>
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <h5 class="card-title fw-bold mb-0 text-truncate" title="{{ recipe.title }}">
+                                            <a href="{{ url_for('recipes.detail', id=recipe.id) }}" class="text-dark text-decoration-none stretched-link">
+                                                {{ recipe.title }}
+                                            </a>
+                                        </h5>
+                                        {% if recipe.favorite %}
+                                            <i class="bi bi-heart-fill text-danger ms-2 fs-6"></i>
+                                        {% endif %}
+                                    </div>
+
+                                    <div class="d-flex flex-wrap gap-1 mb-2">
+                                        {% if recipe.category %}
+                                            <span class="badge bg-secondary-subtle text-secondary-emphasis small">{{ recipe.category.name }}</span>
+                                        {% endif %}
+                                        {% if recipe.difficulty %}
+                                            <span class="badge bg-light text-muted border small">{{ recipe.difficulty|capitalize }}</span>
+                                        {% endif %}
+                                        {% for tag in recipe.tags[:3] %}
+                                            <span class="badge rounded-pill text-white small" style="background-color: {{ tag.color or '#28a745' }}; font-size: 0.7rem;">
+                                                {{ tag.name }}
+                                            </span>
+                                        {% endfor %}
+                                    </div>
+
+                                    {% if recipe.parent_recipe_id %}
+                                        <div class="small text-muted mb-2"><i class="bi bi-diagram-3 me-1"></i>Subreceita</div>
+                                    {% elif recipe.active_subrecipes %}
+                                        <div class="small text-success mb-2"><i class="bi bi-diagram-2 me-1"></i>{{ recipe.active_subrecipes|length }} variações</div>
+                                    {% endif %}
+                                </div>
+
+                                <div class="d-flex justify-content-between align-items-center text-muted small pt-2 border-top mt-2">
+                                    <div>
+                                        {% if recipe.total_minutes %}
+                                            <span><i class="bi bi-clock me-1"></i>{{ recipe.total_minutes }} min</span>
+                                        {% endif %}
+                                    </div>
+                                    <div>
+                                        {% if recipe.yield_quantity %}
+                                            <span><i class="bi bi-pie-chart me-1"></i>{{ recipe.yield_quantity|int if recipe.yield_quantity.is_integer() else recipe.yield_quantity }} {{ recipe.yield_unit or 'porções' }}</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <!-- Paginação (§8.7) -->
+        {% if pagination.pages > 1 %}
+            <nav aria-label="Navegação da biblioteca" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('recipes.list_recipes', page=pagination.prev_num, view=current_view, q=search_query, category_id=current_category, status=current_status, difficulty=current_difficulty, favorite=current_favorite, sort=current_sort, recipe_type=current_recipe_type, ingredients=current_ingredients, ingredient_mode=current_ingredient_mode, tag_mode=current_tag_mode, tag_ids=current_tag_ids) }}">Anterior</a>
+                    </li>
+                    {% for page_num in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                        {% if page_num %}
+                            <li class="page-item {% if page_num == pagination.page %}active{% endif %}">
+                                <a class="page-link" href="{{ url_for('recipes.list_recipes', page=page_num, view=current_view, q=search_query, category_id=current_category, status=current_status, difficulty=current_difficulty, favorite=current_favorite, sort=current_sort, recipe_type=current_recipe_type, ingredients=current_ingredients, ingredient_mode=current_ingredient_mode, tag_mode=current_tag_mode, tag_ids=current_tag_ids) }}">{{ page_num }}</a>
+                            </li>
+                        {% else %}
+                            <li class="page-item disabled"><span class="page-link">…</span></li>
+                        {% endif %}
+                    {% endfor %}
+                    <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('recipes.list_recipes', page=pagination.next_num, view=current_view, q=search_query, category_id=current_category, status=current_status, difficulty=current_difficulty, favorite=current_favorite, sort=current_sort, recipe_type=current_recipe_type, ingredients=current_ingredients, ingredient_mode=current_ingredient_mode, tag_mode=current_tag_mode, tag_ids=current_tag_ids) }}">Próxima</a>
+                    </li>
+                </ul>
+            </nav>
+        {% endif %}
+
+    {% else %}
+        <!-- Estado Vazio Amigável -->
+        <div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
+            <i class="bi bi-search display-3 mb-3 text-secondary opacity-50"></i>
+            <h5>Nenhuma receita encontrada</h5>
+            <p class="mb-3">Tente ajustar seus filtros ou termos de pesquisa, ou adicione uma nova receita.</p>
+            <div class="d-flex justify-content-center gap-2">
+                <a href="{{ url_for('recipes.list_recipes', view=current_view) }}" class="btn btn-outline-secondary">Limpar Filtros</a>
+                <a href="{{ url_for('recipes.create_recipe') }}" class="btn btn-success">Cadastrar Nova Receita</a>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

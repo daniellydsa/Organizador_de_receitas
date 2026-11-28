@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block title %}Configurações & Backups - Minhas Receitas{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold m-0"><i class="bi bi-gear-fill text-success me-2"></i>Configurações & Backups</h2>
+            <small class="text-muted">Gerenciamento de cópias de segurança, restauração e estatísticas do sistema (§14).</small>
+        </div>
+        <a href="{{ url_for('recipes.list_recipes') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Voltar à Biblioteca
+        </a>
+    </div>
+
+    <!-- Estatísticas Gerais do Sistema -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-md-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                <div class="d-flex align-items-center">
+                    <div class="rounded-3 bg-success-subtle text-success p-3 me-3">
+                        <i class="bi bi-journal-check fs-3"></i>
+                    </div>
+                    <div>
+                        <span class="text-muted small">Receitas Ativas</span>
+                        <h4 class="fw-bold mb-0 text-dark">{{ stats.total_active_recipes }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-md-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                <div class="d-flex align-items-center">
+                    <div class="rounded-3 bg-warning-subtle text-warning-emphasis p-3 me-3">
+                        <i class="bi bi-folder2-open fs-3"></i>
+                    </div>
+                    <div>
+                        <span class="text-muted small">Categorias / Tags</span>
+                        <h4 class="fw-bold mb-0 text-dark">{{ stats.total_categories }} / {{ stats.total_tags }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-md-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                <div class="d-flex align-items-center">
+                    <div class="rounded-3 bg-info-subtle text-info-emphasis p-3 me-3">
+                        <i class="bi bi-images fs-3"></i>
+                    </div>
+                    <div>
+                        <span class="text-muted small">Fotos Cadastradas</span>
+                        <h4 class="fw-bold mb-0 text-dark">{{ stats.total_images }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-md-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                <div class="d-flex align-items-center">
+                    <div class="rounded-3 bg-secondary-subtle text-secondary-emphasis p-3 me-3">
+                        <i class="bi bi-database-check fs-3"></i>
+                    </div>
+                    <div>
+                        <span class="text-muted small">Armazenamento</span>
+                        <h5 class="fw-bold mb-0 text-dark">{{ stats.database_size }}</h5>
+                        <small class="text-muted" style="font-size: 0.75rem;">Fotos: {{ stats.uploads_size }}</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Seção de Ações de Backup e Restauração -->
+    <div class="row g-4 mb-4">
+        <!-- Criar / Baixar Backup -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-white">
+                <div class="d-flex align-items-center mb-3">
+                    <i class="bi bi-cloud-arrow-down fs-4 text-success me-2"></i>
+                    <h5 class="fw-bold mb-0">Criar Novo Backup</h5>
+                </div>
+                <p class="text-muted small">
+                    Gera um pacote ZIP completo contendo todo o banco de dados (receitas, passos, ingredientes, notas, categorias e tags) acompanhado de todas as fotos de capa e dos passos.
+                </p>
+                <div class="d-flex flex-wrap gap-2 mt-auto">
+                    <!-- Gerar e Salvar no Servidor -->
+                    <form action="{{ url_for('settings.create_backup') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-plus-circle me-1"></i> Criar Backup no Servidor
+                        </button>
+                    </form>
+
+                    <!-- Baixar Direto para o Computador -->
+                    <a href="{{ url_for('exports.export_all') }}" class="btn btn-outline-success">
+                        <i class="bi bi-download me-1"></i> Baixar ZIP para o Computador
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Restaurar de Arquivo Externo -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-white">
+                <div class="d-flex align-items-center mb-3">
+                    <i class="bi bi-cloud-arrow-up fs-4 text-warning me-2"></i>
+                    <h5 class="fw-bold mb-0">Restaurar de Arquivo ZIP</h5>
+                </div>
+                <p class="text-muted small">
+                    Envie um arquivo <code>.zip</code> de backup gerado anteriormente para restaurar a biblioteca. Um backup de segurança automático será salvo antes de substituir os dados atuais.
+                </p>
+                <form action="{{ url_for('settings.upload_and_restore') }}" method="POST" enctype="multipart/form-data" onsubmit="return confirm('Deseja realmente restaurar este arquivo de backup? Todos os dados atuais serão substituídos pelo conteúdo do backup.');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="input-group">
+                        <input type="file" class="form-control" name="backup_file" accept=".zip" required>
+                        <button class="btn btn-warning text-dark fw-semibold" type="submit">
+                            <i class="bi bi-arrow-repeat me-1"></i> Restaurar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabela de Backups Existentes no Servidor -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white mb-4">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold m-0"><i class="bi bi-archive text-secondary me-2"></i>Backups Salvos no Servidor</h5>
+            <span class="badge bg-light text-dark border">{{ backups|length }} arquivo(s)</span>
+        </div>
+        {% if backups %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col">Arquivo</th>
+                            <th scope="col">Data de Criação</th>
+                            <th scope="col">Tamanho</th>
+                            <th scope="col" class="text-end">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in backups %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <i class="bi bi-file-earmark-zip fs-4 text-danger me-2"></i>
+                                        <div>
+                                            <div class="fw-semibold text-dark">{{ b.filename }}</div>
+                                            {% if b.is_safety %}
+                                                <span class="badge bg-secondary-subtle text-secondary small">Backup de Segurança Pré-Restauração</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-muted small">{{ b.created_at }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ b.size_str }}</span></td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1">
+                                        <!-- Download -->
+                                        <a href="{{ url_for('settings.download_backup', filename=b.filename) }}" class="btn btn-outline-primary btn-sm" title="Baixar este arquivo">
+                                            <i class="bi bi-download"></i>
+                                        </a>
+
+                                        <!-- Restaurar com Confirmação -->
+                                        <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#restoreModal-{{ loop.index }}" title="Restaurar este backup">
+                                            <i class="bi bi-arrow-counterclockwise"></i>
+                                        </button>
+
+                                        <!-- Excluir com Confirmação -->
+                                        <form action="{{ url_for('settings.delete_backup', filename=b.filename) }}" method="POST" class="d-inline" onsubmit="return confirm('Deseja realmente apagar o arquivo de backup {{ b.filename }}?');">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm" title="Excluir arquivo de backup">
+                                                <i class="bi bi-trash3"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+
+                                    <!-- Modal de Restauração -->
+                                    <div class="modal fade text-start" id="restoreModal-{{ loop.index }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog modal-dialog-centered">
+                                            <div class="modal-content border-0 shadow">
+                                                <div class="modal-header border-bottom-0">
+                                                    <h5 class="modal-title text-warning-emphasis fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>Confirmar Restauração</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <p class="mb-2">Deseja restaurar a biblioteca a partir do arquivo:</p>
+                                                    <p class="fw-bold font-monospace small bg-light p-2 rounded">{{ b.filename }}</p>
+                                                    <div class="alert alert-info py-2 small mb-0">
+                                                        <i class="bi bi-info-circle me-1"></i> Fique tranquilo: um backup de segurança do estado atual será criado antes da restauração.
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer border-top-0">
+                                                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                                                    <form action="{{ url_for('settings.restore_backup', filename=b.filename) }}" method="POST">
+                                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                        <button type="submit" class="btn btn-warning btn-sm text-dark fw-bold">
+                                                            Restaurar Dados
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="p-4 text-center text-muted">
+                <i class="bi bi-folder-x fs-2 d-block mb-2 opacity-50"></i>
+                Nenhum backup arquivado na pasta do servidor ainda.
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

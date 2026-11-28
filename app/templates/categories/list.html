@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+
+{% block title %}Categorias - Minhas Receitas{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold m-0"><i class="bi bi-folder-fill text-success me-2"></i>Gerenciamento de Categorias</h2>
+            <small class="text-muted">Organize suas receitas em categorias e subcategorias hierárquicas (§6).</small>
+        </div>
+        <button type="button" class="btn btn-success shadow-sm" data-bs-toggle="modal" data-bs-target="#createCategoryModal">
+            <i class="bi bi-plus-lg me-1"></i> Nova Categoria
+        </button>
+    </div>
+
+    {% if roots %}
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-body p-4">
+                <div class="category-tree">
+                    {% macro render_category_branch(category, level=0) %}
+                        <div class="category-node py-2 {% if level > 0 %}ms-4 border-start ps-3{% endif %}">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center p-2 rounded-3 bg-light hover-shadow">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-folder{{ '2-open' if category.subcategories else '' }} text-success fs-5"></i>
+                                    <span class="fw-bold text-dark">{{ category.name }}</span>
+                                    {% if category.description %}
+                                        <small class="text-muted d-none d-md-inline">&bull; {{ category.description }}</small>
+                                    {% endif %}
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" title="Receitas nesta categoria">
+                                        {{ category_counts.get(category.id, 0) }} receita{{ 's' if category_counts.get(category.id, 0) != 1 else '' }}
+                                    </span>
+                                </div>
+                                <div class="d-flex align-items-center gap-1 mt-2 mt-sm-0">
+                                    <!-- Ver receitas da categoria -->
+                                    <a href="{{ url_for('recipes.list_recipes', category_id=category.id) }}" class="btn btn-outline-secondary btn-sm" title="Ver receitas">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <!-- Adicionar Subcategoria -->
+                                    <button type="button" class="btn btn-outline-success btn-sm btn-add-sub" 
+                                            data-parent-id="{{ category.id }}" 
+                                            data-parent-name="{{ category.name }}"
+                                            title="Adicionar subcategoria">
+                                        <i class="bi bi-plus-lg"></i> Subcategoria
+                                    </button>
+                                    <!-- Editar -->
+                                    <button type="button" class="btn btn-outline-primary btn-sm btn-edit-category"
+                                            data-id="{{ category.id }}"
+                                            data-name="{{ category.name }}"
+                                            data-desc="{{ category.description or '' }}"
+                                            data-parent="{{ category.parent_id or '' }}"
+                                            data-order="{{ category.sort_order }}"
+                                            title="Editar categoria">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <!-- Excluir -->
+                                    <button type="button" class="btn btn-outline-danger btn-sm btn-delete-category"
+                                            data-id="{{ category.id }}"
+                                            data-name="{{ category.name }}"
+                                            data-count="{{ category_counts.get(category.id, 0) }}"
+                                            title="Excluir categoria">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Recursão para subcategorias -->
+                            {% if category.subcategories %}
+                                <div class="subcategories-branch mt-1">
+                                    {% for sub in category.subcategories %}
+                                        {{ render_category_branch(sub, level + 1) }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endmacro %}
+
+                    {% for root in roots %}
+                        {{ render_category_branch(root) }}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
+            <i class="bi bi-folder-plus display-3 mb-3 text-secondary opacity-50"></i>
+            <h5>Nenhuma categoria cadastrada</h5>
+            <p class="mb-3">Crie categorias para organizar seus bolos, sobremesas, massas e muito mais.</p>
+            <div>
+                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createCategoryModal">
+                    <i class="bi bi-plus-lg me-1"></i> Criar Primeira Categoria
+                </button>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Modal: Criar Categoria / Subcategoria -->
+<div class="modal fade" id="createCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form action="{{ url_for('categories.create_category') }}" method="POST" class="modal-content">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-success" id="modalCreateTitle">
+                    <i class="bi bi-folder-plus me-1"></i> Nova Categoria
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Nome da Categoria <span class="text-danger">*</span></label>
+                    <input type="text" name="name" class="form-control" placeholder="Ex.: Sobremesas, Bolos, Massas..." required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Categoria Pai (Opcional para criar Subcategoria)</label>
+                    <select name="parent_id" id="createParentSelect" class="form-select">
+                        <option value="">Nenhuma (Categoria Principal)</option>
+                        {% for cat_id, cat_name in hierarchical_choices %}
+                            <option value="{{ cat_id }}">{{ cat_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Descrição</label>
+                    <input type="text" name="description" class="form-control" placeholder="Breve descrição opcional">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Ordem de Exibição</label>
+                    <input type="number" name="sort_order" class="form-control" value="0">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-success fw-bold">Criar Categoria</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Editar Categoria -->
+<div class="modal fade" id="editCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="editCategoryForm" method="POST" class="modal-content">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-primary">
+                    <i class="bi bi-pencil-square me-1"></i> Editar Categoria
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Nome da Categoria <span class="text-danger">*</span></label>
+                    <input type="text" name="name" id="editCategoryName" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Categoria Pai</label>
+                    <select name="parent_id" id="editCategoryParent" class="form-select">
+                        <option value="">Nenhuma (Categoria Principal)</option>
+                        {% for cat_id, cat_name in hierarchical_choices %}
+                            <option value="{{ cat_id }}">{{ cat_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Descrição</label>
+                    <input type="text" name="description" id="editCategoryDesc" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Ordem de Exibição</label>
+                    <input type="number" name="sort_order" id="editCategoryOrder" class="form-control">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary fw-bold">Salvar Alterações</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Excluir Categoria (§6.4 Destino para receitas) -->
+<div class="modal fade" id="deleteCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="deleteCategoryForm" method="POST" class="modal-content">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-danger">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> Excluir Categoria
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Tem certeza que deseja excluir a categoria <strong id="deleteCategoryName"></strong>?</p>
+                <div id="reassignWarning" class="alert alert-warning small">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Esta categoria possui <strong id="deleteCategoryCount">0</strong> receita(s) associada(s).
+                    Suas receitas <strong>nunca serão excluídas</strong>. Escolha para onde deseja movê-las:
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Destino das Receitas Vinculadas:</label>
+                    <select name="reassign_to" id="reassignSelect" class="form-select">
+                        <option value="">Deixar receitas sem categoria</option>
+                        {% for cat_id, cat_name in hierarchical_choices %}
+                            <option value="{{ cat_id }}">{{ cat_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-danger fw-bold">Confirmar Exclusão</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    // Ação: Adicionar Subcategoria
+    document.querySelectorAll(".btn-add-sub").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const parentId = btn.dataset.parentId;
+            const parentSelect = document.getElementById("createParentSelect");
+            if (parentSelect) parentSelect.value = parentId;
+            const modal = new bootstrap.Modal(document.getElementById("createCategoryModal"));
+            modal.show();
+        });
+    });
+
+    // Ação: Editar Categoria
+    document.querySelectorAll(".btn-edit-category").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const id = btn.dataset.id;
+            const name = btn.dataset.name;
+            const desc = btn.dataset.desc;
+            const parent = btn.dataset.parent;
+            const order = btn.dataset.order;
+
+            document.getElementById("editCategoryForm").action = "/categories/" + id + "/edit";
+            document.getElementById("editCategoryName").value = name;
+            document.getElementById("editCategoryDesc").value = desc;
+            document.getElementById("editCategoryParent").value = parent;
+            document.getElementById("editCategoryOrder").value = order;
+
+            const modal = new bootstrap.Modal(document.getElementById("editCategoryModal"));
+            modal.show();
+        });
+    });
+
+    // Ação: Excluir Categoria
+    document.querySelectorAll(".btn-delete-category").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const id = btn.dataset.id;
+            const name = btn.dataset.name;
+            const count = parseInt(btn.dataset.count, 10) || 0;
+
+            document.getElementById("deleteCategoryForm").action = "/categories/" + id + "/delete";
+            document.getElementById("deleteCategoryName").textContent = `"${name}"`;
+            document.getElementById("deleteCategoryCount").textContent = count;
+
+            // Ocultar a própria categoria da lista de destino
+            const select = document.getElementById("reassignSelect");
+            Array.from(select.options).forEach(opt => {
+                opt.disabled = (opt.value === id);
+            });
+
+            const modal = new bootstrap.Modal(document.getElementById("deleteCategoryModal"));
+            modal.show();
+        });
+    });
+});
+</script>
+{% endblock %}

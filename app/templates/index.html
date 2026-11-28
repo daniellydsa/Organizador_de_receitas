@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Início - Minhas Receitas{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Seção de Boas-Vindas e Busca Global (§3.3) -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 mb-4 hero-card text-white">
+        <div class="row align-items-center">
+            <div class="col-lg-8">
+                <h1 class="fw-bold mb-2">O que vamos cozinhar hoje?</h1>
+                <p class="lead mb-4 opacity-90">Sua biblioteca pessoal com {{ total_recipes }} receita{{ 's' if total_recipes != 1 else '' }} cadastradas.</p>
+                
+                <form action="{{ url_for('recipes.list_recipes') }}" method="GET" class="search-form">
+                    <div class="input-group input-group-lg shadow-sm">
+                        <span class="input-group-text bg-white border-0 ps-3">
+                            <i class="bi bi-search text-muted"></i>
+                        </span>
+                        <input type="text" name="q" class="form-control border-0" placeholder="Buscar por título, ingrediente, categoria ou tag..." aria-label="Pesquisar">
+                        <button class="btn btn-warning px-4 fw-bold" type="submit">Buscar</button>
+                    </div>
+                </form>
+            </div>
+            <div class="col-lg-4 text-center d-none d-lg-block">
+                <i class="bi bi-egg-fried display-1 opacity-75"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Atalhos Rápidos (§3.3) -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <a href="/recipes/new" class="card h-100 text-decoration-none border-0 shadow-sm rounded-3 p-3 text-center quick-shortcut">
+                <div class="text-success mb-2 fs-2"><i class="bi bi-plus-circle-fill"></i></div>
+                <div class="fw-bold text-dark">Nova Receita</div>
+                <small class="text-muted">Cadastrar manualmente</small>
+            </a>
+        </div>
+        <div class="col-6 col-md-3">
+            <a href="{{ url_for('recipes.list_recipes', favorite='1') }}" class="card h-100 text-decoration-none border-0 shadow-sm rounded-3 p-3 text-center quick-shortcut">
+                <div class="text-danger mb-2 fs-2"><i class="bi bi-heart-fill"></i></div>
+                <div class="fw-bold text-dark">Favoritas</div>
+                <small class="text-muted">Acesso rápido</small>
+            </a>
+        </div>
+        <div class="col-6 col-md-3">
+            <a href="{{ url_for('recipes.list_recipes', status='nao_testada') }}" class="card h-100 text-decoration-none border-0 shadow-sm rounded-3 p-3 text-center quick-shortcut">
+                <div class="text-primary mb-2 fs-2"><i class="bi bi-lightbulb-fill"></i></div>
+                <div class="fw-bold text-dark">Para Fazer</div>
+                <small class="text-muted">Receitas não testadas</small>
+            </a>
+        </div>
+        <div class="col-6 col-md-3">
+            <a href="{{ url_for('imports.index') }}" class="card h-100 text-decoration-none border-0 shadow-sm rounded-3 p-3 text-center quick-shortcut">
+                <div class="text-secondary mb-2 fs-2"><i class="bi bi-file-earmark-arrow-down-fill"></i></div>
+                <div class="fw-bold text-dark">Importar</div>
+                <small class="text-muted">JSON, MD ou Texto</small>
+            </a>
+        </div>
+    </div>
+
+    <!-- Categorias em Destaque -->
+    {% if categories %}
+    <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold m-0"><i class="bi bi-folder-fill text-success me-2"></i>Categorias</h5>
+            <a href="{{ url_for('categories.list_categories') }}" class="text-decoration-none small">Ver todas <i class="bi bi-chevron-right"></i></a>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            {% for cat in categories[:8] %}
+                <a href="{{ url_for('recipes.list_recipes', category_id=cat.id) }}" class="badge rounded-pill bg-white text-dark border p-2 px-3 text-decoration-none shadow-sm category-badge">
+                    {{ cat.name }}
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Receitas Recentes (§3.3) -->
+    <div>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold m-0"><i class="bi bi-clock-history text-secondary me-2"></i>Adicionadas Recentemente</h5>
+            <a href="{{ url_for('recipes.list_recipes') }}" class="text-decoration-none small">Ver biblioteca <i class="bi bi-chevron-right"></i></a>
+        </div>
+
+        {% if recent_recipes %}
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4">
+                {% for recipe in recent_recipes %}
+                    <div class="col">
+                        <div class="card h-100 border-0 shadow-sm rounded-3 overflow-hidden recipe-card">
+                            {% if recipe.cover_image %}
+                                <img src="/uploads/{{ recipe.cover_image.file_path }}" class="card-img-top recipe-card-img" alt="{{ recipe.title }}">
+                            {% else %}
+                                <img src="{{ url_for('static', filename='images/default-recipe.webp') }}" class="card-img-top recipe-card-img" alt="Receita padrão">
+                            {% endif %}
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-1">
+                                    <h6 class="card-title fw-bold mb-0 text-truncate" title="{{ recipe.title }}">
+                                        <a href="/recipes/{{ recipe.id }}" class="text-dark text-decoration-none stretched-link">
+                                            {{ recipe.title }}
+                                        </a>
+                                    </h6>
+                                    {% if recipe.favorite %}
+                                        <i class="bi bi-heart-fill text-danger ms-2"></i>
+                                    {% endif %}
+                                </div>
+                                {% if recipe.category %}
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis small mb-2">{{ recipe.category.name }}</span>
+                                {% endif %}
+                                <div class="text-muted small mt-2 d-flex align-items-center gap-3">
+                                    {% if recipe.total_minutes %}
+                                        <span><i class="bi bi-clock me-1"></i>{{ recipe.total_minutes }} min</span>
+                                    {% endif %}
+                                    {% if recipe.yield_quantity %}
+                                        <span><i class="bi bi-pie-chart me-1"></i>{{ recipe.yield_quantity|int if recipe.yield_quantity.is_integer() else recipe.yield_quantity }} {{ recipe.yield_unit or 'porções' }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <!-- Estado Vazio Amigável (§20.8) -->
+            <div class="card border-0 shadow-sm rounded-3 p-5 text-center text-muted">
+                <i class="bi bi-journal-plus display-3 mb-3 text-secondary opacity-50"></i>
+                <h5>Nenhuma receita cadastrada ainda</h5>
+                <p class="mb-3">Comece criando sua primeira receita ou importe suas receitas existentes em JSON ou Markdown.</p>
+                <div class="d-flex justify-content-center gap-2">
+                    <a href="/recipes/new" class="btn btn-success">
+                        <i class="bi bi-plus-lg me-1"></i> Cadastrar Primeira Receita
+                    </a>
+                    <a href="{{ url_for('imports.index') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-box-arrow-in-down me-1"></i> Importar Receitas
+                    </a>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,430 @@
+{% extends "base.html" %}
+
+{% block title %}
+    {% if recipe %}Editar: {{ recipe.title }}{% else %}Nova Receita{% endif %} - Minhas Receitas
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold m-0">
+                {% if recipe %}
+                    <i class="bi bi-pencil-square text-success me-2"></i>Editar Receita
+                {% else %}
+                    <i class="bi bi-plus-circle text-success me-2"></i>Cadastrar Nova Receita
+                {% endif %}
+            </h2>
+            <small class="text-muted">Preencha as informações da receita. Apenas o título é obrigatório.</small>
+        </div>
+        <div>
+            <a href="{% if recipe %}{{ url_for('recipes.detail', id=recipe.id) }}{% else %}{{ url_for('recipes.list_recipes') }}{% endif %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Cancelar
+            </a>
+        </div>
+    </div>
+
+    <form id="recipeForm" method="POST" action="{% if recipe %}{{ url_for('recipes.edit_recipe', id=recipe.id) }}{% else %}{{ url_for('recipes.create_recipe') }}{% endif %}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" id="recipe_data" name="recipe_data">
+
+        <!-- 1. Informações Gerais (§4.2 e §10.1) -->
+        <div class="card border-0 shadow-sm rounded-3 mb-4">
+            <div class="card-header bg-white py-3 border-bottom">
+                <h5 class="fw-bold mb-0 text-success"><i class="bi bi-info-circle me-2"></i>Informações Principais</h5>
+            </div>
+            <div class="card-body p-4">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="title" class="form-label fw-semibold">Título da Receita <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-lg" id="title" name="title" value="{{ recipe.title if recipe else '' }}" placeholder="Ex.: Bolo de Cenoura com Chocolate" required>
+                    </div>
+
+                    <div class="col-12">
+                        <label for="description" class="form-label fw-semibold">Descrição Breve</label>
+                        <textarea class="form-control" id="description" name="description" rows="2" placeholder="Uma breve introdução ou história da receita...">{{ recipe.description if recipe else '' }}</textarea>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label for="category_id" class="form-label fw-semibold">Categoria</label>
+                        <select class="form-select" id="category_id" name="category_id">
+                            <option value="">Sem categoria</option>
+                            {% for cat_id, cat_name in categories %}
+                                <option value="{{ cat_id }}" {% if recipe and recipe.category_id == cat_id %}selected{% endif %}>{{ cat_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label for="parent_recipe_id" class="form-label fw-semibold">Receita Principal (Opcional)</label>
+                        <select class="form-select" id="parent_recipe_id" name="parent_recipe_id">
+                            <option value="">Nenhuma (Receita Independente)</option>
+                            {% for cand in candidate_parents %}
+                                <option value="{{ cand.id }}" {% if (recipe and recipe.parent_recipe_id == cand.id) or (parent_recipe and parent_recipe.id == cand.id) %}selected{% endif %}>
+                                    {{ cand.title }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label for="difficulty" class="form-label fw-semibold">Dificuldade</label>
+                        <select class="form-select" id="difficulty" name="difficulty">
+                            <option value="">Não informada</option>
+                            <option value="facil" {% if recipe and recipe.difficulty == 'facil' %}selected{% endif %}>Fácil</option>
+                            <option value="medio" {% if recipe and recipe.difficulty == 'medio' %}selected{% endif %}>Médio</option>
+                            <option value="dificil" {% if recipe and recipe.difficulty == 'dificil' %}selected{% endif %}>Difícil</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label for="status" class="form-label fw-semibold">Status de Teste</label>
+                        <select class="form-select" id="status" name="status">
+                            <option value="nao_testada" {% if not recipe or recipe.status == 'nao_testada' %}selected{% endif %}>Não testada</option>
+                            <option value="testada" {% if recipe and recipe.status == 'testada' %}selected{% endif %}>Testada</option>
+                            <option value="aprovada" {% if recipe and recipe.status == 'aprovada' %}selected{% endif %}>Aprovada</option>
+                            <option value="em_ajuste" {% if recipe and recipe.status == 'em_ajuste' %}selected{% endif %}>Em ajuste</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3 d-flex align-items-center mt-md-4 pt-2">
+                        <div class="form-check form-switch fs-5">
+                            <input class="form-check-input" type="checkbox" id="favorite" name="favorite" {% if recipe and recipe.favorite %}checked{% endif %}>
+                            <label class="form-check-label fs-6 fw-semibold text-danger" for="favorite">
+                                <i class="bi bi-heart-fill me-1"></i> Marcar como Favorita
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Rendimento -->
+                    <div class="col-md-6 col-lg-3">
+                        <label for="yield_quantity" class="form-label fw-semibold">Rendimento (Qtd)</label>
+                        <input type="number" step="any" class="form-control" id="yield_quantity" name="yield_quantity" value="{{ recipe.yield_quantity if recipe and recipe.yield_quantity is not none else '' }}" placeholder="Ex.: 8">
+                    </div>
+                    <div class="col-md-6 col-lg-3">
+                        <label for="yield_unit" class="form-label fw-semibold">Unidade do Rendimento</label>
+                        <input type="text" class="form-control" id="yield_unit" name="yield_unit" value="{{ recipe.yield_unit if recipe else '' }}" placeholder="Ex.: porções, fatias, unidades">
+                    </div>
+
+                    <!-- Tempos -->
+                    <div class="col-md-4 col-lg-2">
+                        <label for="prep_minutes" class="form-label fw-semibold">Preparo (min)</label>
+                        <input type="number" class="form-control" id="prep_minutes" name="prep_minutes" value="{{ recipe.prep_minutes if recipe and recipe.prep_minutes is not none else '' }}" placeholder="Ex.: 20">
+                    </div>
+                    <div class="col-md-4 col-lg-2">
+                        <label for="cook_minutes" class="form-label fw-semibold">Cozimento (min)</label>
+                        <input type="number" class="form-control" id="cook_minutes" name="cook_minutes" value="{{ recipe.cook_minutes if recipe and recipe.cook_minutes is not none else '' }}" placeholder="Ex.: 40">
+                    </div>
+                    <div class="col-md-4 col-lg-2">
+                        <label for="rest_minutes" class="form-label fw-semibold">Descanso (min)</label>
+                        <input type="number" class="form-control" id="rest_minutes" name="rest_minutes" value="{{ recipe.rest_minutes if recipe and recipe.rest_minutes is not none else '' }}" placeholder="Ex.: 10">
+                    </div>
+                </div>
+
+                <!-- Seção Tags (§7) -->
+                <div class="mt-4 pt-3 border-top">
+                    <label class="form-label fw-semibold d-block"><i class="bi bi-tags me-1"></i>Tags e Classificações</label>
+                    <div id="tagsContainer" class="d-flex flex-wrap gap-2 mb-2">
+                        {% set recipe_tag_ids = (recipe.tags | map(attribute='id') | list) if (recipe and recipe.tags) else [] %}
+                        {% for tag in available_tags %}
+                            <div class="tag-badge-wrapper">
+                                <input class="tag-checkbox d-none" type="checkbox" name="tags" value="{{ tag.id }}" id="tag_{{ tag.id }}" {% if tag.id in recipe_tag_ids %}checked{% endif %}>
+                                <label class="badge rounded-pill p-2 px-3 tag-label border text-dark" for="tag_{{ tag.id }}" style="cursor: pointer;" data-color="{{ tag.color or '#28a745' }}">
+                                    <i class="bi bi-tag-fill me-1"></i> {{ tag.name }}
+                                </label>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <!-- Criar tag inline rápida (§7.3) -->
+                    <div class="input-group input-group-sm mt-2" style="max-width: 320px;">
+                        <input type="text" id="inlineNewTagName" class="form-control" placeholder="Adicionar nova tag...">
+                        <button type="button" id="btnInlineAddTag" class="btn btn-outline-success">
+                            <i class="bi bi-plus-lg"></i> Adicionar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Seção Origem / Fonte -->
+                <div class="mt-4 pt-3 border-top">
+                    <h6 class="fw-bold text-muted mb-3"><i class="bi bi-link-45deg me-1"></i>Origem e Autoria (Opcional)</h6>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label for="source_type" class="form-label small">Tipo de Fonte</label>
+                            <input type="text" class="form-control form-control-sm" id="source_type" name="source_type" value="{{ recipe.source_type if recipe else '' }}" placeholder="Ex.: Livro, Família, Internet">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="source_author" class="form-label small">Autor Original</label>
+                            <input type="text" class="form-control form-control-sm" id="source_author" name="source_author" value="{{ recipe.source_author if recipe else '' }}" placeholder="Ex.: Vovó Maria">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="source_url" class="form-label small">URL da Fonte</label>
+                            <input type="url" class="form-control form-control-sm" id="source_url" name="source_url" value="{{ recipe.source_url if recipe else '' }}" placeholder="https://...">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Ingredientes Dinâmicos (§4.3 e §10.2) -->
+        <div class="card border-0 shadow-sm rounded-3 mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                <div>
+                    <h5 class="fw-bold mb-0 text-success"><i class="bi bi-basket me-2"></i>Ingredientes Estruturados</h5>
+                    <small class="text-muted">Cadastre cada ingrediente individualmente. Grupos são opcionais (ex: Massa, Cobertura).</small>
+                </div>
+                <button type="button" class="btn btn-success btn-sm" id="btnAddIngredient">
+                    <i class="bi bi-plus-lg me-1"></i> Adicionar Ingrediente
+                </button>
+            </div>
+            <div class="card-body p-4">
+                <div id="ingredientsContainer" class="d-flex flex-column gap-3">
+                    {% if recipe and recipe.ingredients %}
+                        {% for ing in recipe.ingredients %}
+                            <div class="ingredient-row p-3 bg-light rounded-3 border">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-secondary ing-num">{{ loop.index }}</span>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-secondary btn-move-up" title="Mover para cima"><i class="bi bi-arrow-up"></i></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-move-down" title="Mover para baixo"><i class="bi bi-arrow-down"></i></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-duplicate" title="Duplicar ingrediente"><i class="bi bi-copy"></i></button>
+                                        <button type="button" class="btn btn-outline-danger btn-remove" title="Remover"><i class="bi bi-trash3"></i></button>
+                                    </div>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-md-2">
+                                        <input type="text" class="form-control form-control-sm ing-group" placeholder="Grupo (ex: Massa)" value="{{ ing.group_name or '' }}">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <input type="number" step="any" class="form-control form-control-sm ing-quantity" placeholder="Qtd (ex: 200)" value="{{ ing.quantity if ing.quantity is not none else '' }}">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <input type="text" class="form-control form-control-sm ing-unit" placeholder="Unidade (ex: g, ml, colher)" value="{{ ing.unit or '' }}">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="text" class="form-control form-control-sm ing-name fw-semibold" placeholder="Nome do Ingrediente *" value="{{ ing.name or '' }}">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="text" class="form-control form-control-sm ing-notes" placeholder="Complemento/Observações" value="{{ ing.notes or '' }}">
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Modo de Preparo Dinâmico (§4.4 e §10.3) -->
+        <div class="card border-0 shadow-sm rounded-3 mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                <div>
+                    <h5 class="fw-bold mb-0 text-success"><i class="bi bi-list-ol me-2"></i>Modo de Preparo</h5>
+                    <small class="text-muted">Cada etapa é um passo independente com numeração automática.</small>
+                </div>
+                <button type="button" class="btn btn-success btn-sm" id="btnAddStep">
+                    <i class="bi bi-plus-lg me-1"></i> Adicionar Passo
+                </button>
+            </div>
+            <div class="card-body p-4">
+                <div id="stepsContainer" class="d-flex flex-column gap-3">
+                    {% if recipe and recipe.steps %}
+                        {% for stp in recipe.steps %}
+                            <div class="step-row p-3 bg-light rounded-3 border">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-primary step-num">Passo {{ loop.index }}</span>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-secondary btn-move-up" title="Mover para cima"><i class="bi bi-arrow-up"></i></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-move-down" title="Mover para baixo"><i class="bi bi-arrow-down"></i></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-duplicate" title="Duplicar passo"><i class="bi bi-copy"></i></button>
+                                        <button type="button" class="btn btn-outline-danger btn-remove" title="Remover"><i class="bi bi-trash3"></i></button>
+                                    </div>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-md-6">
+                                        <input type="text" class="form-control form-control-sm step-title" placeholder="Título opcional (ex: Preparar os secos)" value="{{ stp.title or '' }}">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <input type="number" class="form-control form-control-sm step-duration" placeholder="Tempo (min)" value="{{ stp.duration_minutes if stp.duration_minutes is not none else '' }}">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <input type="number" step="any" class="form-control form-control-sm step-temp" placeholder="Temp." value="{{ stp.temperature if stp.temperature is not none else '' }}">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <select class="form-select form-select-sm step-temp-unit">
+                                            <option value="C" {% if stp.temperature_unit == 'C' %}selected{% endif %}>°C</option>
+                                            <option value="F" {% if stp.temperature_unit == 'F' %}selected{% endif %}>°F</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <textarea class="form-control form-control-sm step-instructions" rows="2" placeholder="Instrução do passo *">{{ stp.instructions or '' }}</textarea>
+                                </div>
+                                <div>
+                                    <input type="text" class="form-control form-control-sm step-notes text-muted" placeholder="Observação deste passo..." value="{{ stp.notes or '' }}">
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Dicas Adicionais Dinâmicas (§4.5 e §10.4) -->
+        <div class="card border-0 shadow-sm rounded-3 mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                <div>
+                    <h5 class="fw-bold mb-0 text-success"><i class="bi bi-lightbulb me-2"></i>Dicas Adicionais</h5>
+                    <small class="text-muted">Substituições, conservação, congelamento ou segredos de preparo.</small>
+                </div>
+                <button type="button" class="btn btn-success btn-sm" id="btnAddTip">
+                    <i class="bi bi-plus-lg me-1"></i> Adicionar Dica
+                </button>
+            </div>
+            <div class="card-body p-4">
+                <div id="tipsContainer" class="d-flex flex-column gap-3">
+                    {% if recipe and recipe.tips %}
+                        {% for tp in recipe.tips %}
+                            <div class="tip-row p-3 bg-light rounded-3 border">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-warning text-dark tip-num">#{{ loop.index }}</span>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-secondary btn-move-up" title="Mover para cima"><i class="bi bi-arrow-up"></i></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-move-down" title="Mover para baixo"><i class="bi bi-arrow-down"></i></button>
+                                        <button type="button" class="btn btn-outline-danger btn-remove" title="Remover"><i class="bi bi-trash3"></i></button>
+                                    </div>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-md-3">
+                                        <select class="form-select form-select-sm tip-type">
+                                            <option value="dica" {% if tp.type == 'dica' %}selected{% endif %}>Dica</option>
+                                            <option value="substituicao" {% if tp.type == 'substituicao' %}selected{% endif %}>Substituição</option>
+                                            <option value="conservacao" {% if tp.type == 'conservacao' %}selected{% endif %}>Conservação</option>
+                                            <option value="congelamento" {% if tp.type == 'congelamento' %}selected{% endif %}>Congelamento</option>
+                                            <option value="erro_a_evitar" {% if tp.type == 'erro_a_evitar' %}selected{% endif %}>Erro a evitar</option>
+                                            <option value="variacao" {% if tp.type == 'variacao' %}selected{% endif %}>Variação</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-9">
+                                        <input type="text" class="form-control form-control-sm tip-content" placeholder="Conteúdo da dica *" value="{{ tp.content or '' }}">
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Botões de Ação Inferiores (§10.5) -->
+        <div class="d-flex justify-content-between align-items-center mb-5 pb-3">
+            <a href="{% if recipe %}{{ url_for('recipes.detail', id=recipe.id) }}{% else %}{{ url_for('recipes.list_recipes') }}{% endif %}" class="btn btn-outline-secondary px-4">
+                Cancelar
+            </a>
+            <button type="submit" class="btn btn-success btn-lg px-5 fw-bold shadow">
+                <i class="bi bi-check-lg me-1"></i> Salvar Receita
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Templates ocultos para criação dinâmica via JavaScript -->
+<template id="ingredientTemplate">
+    <div class="ingredient-row p-3 bg-light rounded-3 border">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-secondary ing-num">1</span>
+            <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary btn-move-up" title="Mover para cima"><i class="bi bi-arrow-up"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-move-down" title="Mover para baixo"><i class="bi bi-arrow-down"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-duplicate" title="Duplicar ingrediente"><i class="bi bi-copy"></i></button>
+                <button type="button" class="btn btn-outline-danger btn-remove" title="Remover"><i class="bi bi-trash3"></i></button>
+            </div>
+        </div>
+        <div class="row g-2">
+            <div class="col-md-2">
+                <input type="text" class="form-control form-control-sm ing-group" placeholder="Grupo (ex: Massa)">
+            </div>
+            <div class="col-md-2">
+                <input type="number" step="any" class="form-control form-control-sm ing-quantity" placeholder="Qtd (ex: 200)">
+            </div>
+            <div class="col-md-2">
+                <input type="text" class="form-control form-control-sm ing-unit" placeholder="Unidade (ex: g, ml, colher)">
+            </div>
+            <div class="col-md-3">
+                <input type="text" class="form-control form-control-sm ing-name fw-semibold" placeholder="Nome do Ingrediente *">
+            </div>
+            <div class="col-md-3">
+                <input type="text" class="form-control form-control-sm ing-notes" placeholder="Complemento/Observações">
+            </div>
+        </div>
+    </div>
+</template>
+
+<template id="stepTemplate">
+    <div class="step-row p-3 bg-light rounded-3 border">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-primary step-num">Passo 1</span>
+            <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary btn-move-up" title="Mover para cima"><i class="bi bi-arrow-up"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-move-down" title="Mover para baixo"><i class="bi bi-arrow-down"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-duplicate" title="Duplicar passo"><i class="bi bi-copy"></i></button>
+                <button type="button" class="btn btn-outline-danger btn-remove" title="Remover"><i class="bi bi-trash3"></i></button>
+            </div>
+        </div>
+        <div class="row g-2 mb-2">
+            <div class="col-md-6">
+                <input type="text" class="form-control form-control-sm step-title" placeholder="Título opcional (ex: Preparar os secos)">
+            </div>
+            <div class="col-md-2">
+                <input type="number" class="form-control form-control-sm step-duration" placeholder="Tempo (min)">
+            </div>
+            <div class="col-md-2">
+                <input type="number" step="any" class="form-control form-control-sm step-temp" placeholder="Temp.">
+            </div>
+            <div class="col-md-2">
+                <select class="form-select form-select-sm step-temp-unit">
+                    <option value="C">°C</option>
+                    <option value="F">°F</option>
+                </select>
+            </div>
+        </div>
+        <div class="mb-2">
+            <textarea class="form-control form-control-sm step-instructions" rows="2" placeholder="Instrução do passo *"></textarea>
+        </div>
+        <div>
+            <input type="text" class="form-control form-control-sm step-notes text-muted" placeholder="Observação deste passo...">
+        </div>
+    </div>
+</template>
+
+<template id="tipTemplate">
+    <div class="tip-row p-3 bg-light rounded-3 border">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-warning text-dark tip-num">#1</span>
+            <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary btn-move-up" title="Mover para cima"><i class="bi bi-arrow-up"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-move-down" title="Mover para baixo"><i class="bi bi-arrow-down"></i></button>
+                <button type="button" class="btn btn-outline-danger btn-remove" title="Remover"><i class="bi bi-trash3"></i></button>
+            </div>
+        </div>
+        <div class="row g-2">
+            <div class="col-md-3">
+                <select class="form-select form-select-sm tip-type">
+                    <option value="dica">Dica</option>
+                    <option value="substituicao">Substituição</option>
+                    <option value="conservacao">Conservação</option>
+                    <option value="congelamento">Congelamento</option>
+                    <option value="erro_a_evitar">Erro a evitar</option>
+                    <option value="variacao">Variação</option>
+                </select>
+            </div>
+            <div class="col-md-9">
+                <input type="text" class="form-control form-control-sm tip-content" placeholder="Conteúdo da dica *">
+            </div>
+        </div>
+    </div>
+</template>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/recipe-form.js') }}"></script>
+{% endblock %}

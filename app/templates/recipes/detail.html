@@ -1,0 +1,648 @@
+{% extends "base.html" %}
+
+{% block title %}{{ recipe.title }} - Minhas Receitas{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Breadcrumb Hierárquico (§5.8) -->
+    {% if recipe.hierarchy_chain %}
+        <nav aria-label="breadcrumb" class="mb-3">
+            <ol class="breadcrumb small bg-white p-2 px-3 rounded-3 shadow-sm border">
+                <li class="breadcrumb-item"><a href="{{ url_for('recipes.list_recipes') }}" class="text-decoration-none text-success">Biblioteca</a></li>
+                {% for ancestor in recipe.hierarchy_chain %}
+                    <li class="breadcrumb-item"><a href="{{ url_for('recipes.detail', id=ancestor.id) }}" class="text-decoration-none">{{ ancestor.title }}</a></li>
+                {% endfor %}
+                <li class="breadcrumb-item active text-dark fw-bold" aria-current="page">{{ recipe.title }}</li>
+            </ol>
+        </nav>
+    {% endif %}
+
+    <!-- Barra Superior de Ações (§9.5) -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <a href="{{ url_for('recipes.list_recipes') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Voltar à Biblioteca
+            </a>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <!-- Botão Adicionar Subreceita (§5.4) -->
+            <a href="{{ url_for('recipes.create_recipe') }}?parent_id={{ recipe.id }}" class="btn btn-outline-success btn-sm" title="Adicionar subreceita desta receita">
+                <i class="bi bi-diagram-3 me-1"></i> Nova Subreceita
+            </a>
+
+            <!-- Botão Duplicar (§5.5) -->
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#duplicateModal" title="Duplicar receita">
+                <i class="bi bi-copy me-1"></i> Duplicar
+            </button>
+
+            <!-- Botão Desvincular (§5.6) -->
+            {% if recipe.parent_recipe_id %}
+                <form action="{{ url_for('recipes.unlink_recipe', id=recipe.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Deseja desvincular esta subreceita e torná-la uma receita independente?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-warning btn-sm" title="Tornar receita independente">
+                        <i class="bi bi-link-45deg me-1"></i> Desvincular
+                    </button>
+                </form>
+            {% endif %}
+
+            <!-- Botão Favoritar -->
+            <form action="{{ url_for('recipes.toggle_favorite', id=recipe.id) }}" method="POST" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm" title="Alternar Favorita">
+                    <i class="bi bi-heart{{ '-fill' if recipe.favorite else '' }} me-1"></i>
+                    {{ 'Favorita' if recipe.favorite else 'Favoritar' }}
+                </button>
+            </form>
+
+            <!-- Dropdown Exportar (§11 e §12) -->
+            <div class="dropdown d-inline">
+                <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Exportar receita">
+                    <i class="bi bi-download me-1"></i> Exportar
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    <li><h6 class="dropdown-header">Exportar Receita</h6></li>
+                    <li><a class="dropdown-item" href="{{ url_for('exports.export_recipe_json', id=recipe.id) }}"><i class="bi bi-filetype-json me-2 text-warning"></i>JSON (.json)</a></li>
+                    <li><a class="dropdown-item" href="{{ url_for('exports.export_recipe_markdown', id=recipe.id) }}"><i class="bi bi-filetype-md me-2 text-primary"></i>Markdown (.md)</a></li>
+                    <li><a class="dropdown-item" href="{{ url_for('exports.export_recipe_zip', id=recipe.id) }}"><i class="bi bi-file-earmark-zip me-2 text-danger"></i>Pacote ZIP (com fotos)</a></li>
+                </ul>
+            </div>
+
+            <!-- Botão Editar -->
+            <a href="{{ url_for('recipes.edit_recipe', id=recipe.id) }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-pencil-square me-1"></i> Editar
+            </a>
+
+            <!-- Botão Excluir (Modal) -->
+            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteModal">
+                <i class="bi bi-trash3 me-1"></i> Excluir
+            </button>
+        </div>
+    </div>
+
+    <!-- Cabeçalho da Receita com Imagem e Metadados -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+        <div class="row g-0">
+            <div class="col-md-5 col-lg-4 bg-light text-center d-flex flex-column align-items-center justify-content-center p-3">
+                {% if recipe.cover_image %}
+                    <img src="/uploads/{{ recipe.cover_image.file_path }}" class="img-fluid rounded-3 shadow-sm recipe-detail-img cursor-pointer" alt="{{ recipe.title }}" data-bs-toggle="modal" data-bs-target="#imageViewerModal" data-img-src="/uploads/{{ recipe.cover_image.file_path }}">
+                {% else %}
+                    <img src="{{ url_for('static', filename='images/default-recipe.webp') }}" class="img-fluid rounded-3 shadow-sm recipe-detail-img" alt="Sem imagem">
+                {% endif %}
+                <button type="button" class="btn btn-outline-success btn-sm mt-3" data-bs-toggle="modal" data-bs-target="#uploadImageModal">
+                    <i class="bi bi-camera me-1"></i> Adicionar Foto
+                </button>
+            </div>
+            <div class="col-md-7 col-lg-8 p-4 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        {% if recipe.category %}
+                            <a href="{{ url_for('recipes.list_recipes', category_id=recipe.category.id) }}" class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1 text-decoration-none">
+                                <i class="bi bi-folder2 me-1"></i>{{ recipe.category.name }}
+                            </a>
+                        {% endif %}
+
+                        {% if recipe.difficulty %}
+                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1">
+                                <i class="bi bi-bar-chart me-1"></i>{{ recipe.difficulty|capitalize }}
+                            </span>
+                        {% endif %}
+
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle px-2 py-1">
+                            <i class="bi bi-tag me-1"></i>
+                            {% if recipe.status == 'nao_testada' %}Não testada
+                            {% elif recipe.status == 'testada' %}Testada
+                            {% elif recipe.status == 'aprovada' %}Aprovada
+                            {% elif recipe.status == 'em_ajuste' %}Em ajuste
+                            {% else %}{{ recipe.status }}{% endif %}
+                        </span>
+                    </div>
+
+                    <h1 class="fw-bold mb-2">{{ recipe.title }}</h1>
+
+                    {% if recipe.tags %}
+                        <div class="d-flex flex-wrap gap-1 mb-3">
+                            {% for tag in recipe.tags %}
+                                <a href="{{ url_for('recipes.list_recipes') }}?q={{ tag.name }}" class="badge rounded-pill text-white text-decoration-none px-2 py-1 small" style="background-color: {{ tag.color or '#28a745' }};">
+                                    <i class="bi bi-tag-fill me-1"></i>{{ tag.name }}
+                                </a>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    {% if recipe.description %}
+                        <p class="text-muted lead fs-6 mb-3">{{ recipe.description }}</p>
+                    {% endif %}
+                </div>
+
+                <!-- Painel de Tempos e Rendimento -->
+                <div class="row g-2 pt-3 border-top mt-2">
+                    {% if recipe.prep_minutes %}
+                        <div class="col-4 col-sm-2 text-center">
+                            <small class="text-muted d-block">Preparo</small>
+                            <span class="fw-bold">{{ recipe.prep_minutes }} min</span>
+                        </div>
+                    {% endif %}
+                    {% if recipe.cook_minutes %}
+                        <div class="col-4 col-sm-2 text-center">
+                            <small class="text-muted d-block">Cozimento</small>
+                            <span class="fw-bold">{{ recipe.cook_minutes }} min</span>
+                        </div>
+                    {% endif %}
+                    {% if recipe.rest_minutes %}
+                        <div class="col-4 col-sm-2 text-center">
+                            <small class="text-muted d-block">Descanso</small>
+                            <span class="fw-bold">{{ recipe.rest_minutes }} min</span>
+                        </div>
+                    {% endif %}
+                    {% if recipe.total_minutes %}
+                        <div class="col-4 col-sm-3 text-center border-start">
+                            <small class="text-muted d-block">Tempo Total</small>
+                            <span class="fw-bold text-success"><i class="bi bi-clock me-1"></i>{{ recipe.total_minutes }} min</span>
+                        </div>
+                    {% endif %}
+                    {% if recipe.yield_quantity %}
+                        <div class="col-6 col-sm-3 text-center border-start">
+                            <small class="text-muted d-block">Rendimento</small>
+                            <span class="fw-bold text-dark">
+                                <i class="bi bi-pie-chart me-1"></i>
+                                {{ recipe.yield_quantity|int if recipe.yield_quantity.is_integer() else recipe.yield_quantity }} {{ recipe.yield_unit or 'porções' }}
+                            </span>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Galeria de Fotos da Receita (§4.6) -->
+    {% if recipe.images %}
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0 text-success"><i class="bi bi-images me-2"></i>Galeria de Fotos ({{ recipe.images|length }})</h5>
+                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#uploadImageModal">
+                    <i class="bi bi-plus-lg me-1"></i> Nova Foto
+                </button>
+            </div>
+            <div class="card-body p-3">
+                <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+                    {% for img in recipe.images %}
+                        <div class="col">
+                            <div class="card h-100 border rounded-3 overflow-hidden shadow-sm position-relative">
+                                <img src="/uploads/{{ img.thumbnail_path or img.file_path }}" class="card-img-top cursor-pointer gallery-thumb" alt="{{ img.caption or recipe.title }}" style="height: 120px; object-fit: cover;" data-bs-toggle="modal" data-bs-target="#imageViewerModal" data-img-src="/uploads/{{ img.file_path }}" data-caption="{{ img.caption or '' }}">
+                                
+                                {% if img.is_cover %}
+                                    <span class="badge bg-success position-absolute top-0 start-0 m-1 shadow-sm">
+                                        <i class="bi bi-star-fill me-1"></i> Capa
+                                    </span>
+                                {% endif %}
+
+                                <div class="card-body p-2 d-flex justify-content-between align-items-center bg-white border-top">
+                                    {% if not img.is_cover %}
+                                        <form action="{{ url_for('recipes.set_cover_image', id=recipe.id, image_id=img.id) }}" method="POST" class="m-0">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-outline-success btn-sm py-0 px-1" title="Definir como foto de capa">
+                                                <small><i class="bi bi-star"></i> Capa</small>
+                                            </button>
+                                        </form>
+                                    {% else %}
+                                        <small class="text-success fw-bold">Capa atual</small>
+                                    {% endif %}
+
+                                    <form action="{{ url_for('recipes.delete_recipe_image', id=recipe.id, image_id=img.id) }}" method="POST" class="m-0" onsubmit="return confirm('Excluir esta foto?');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-1" title="Excluir foto">
+                                            <i class="bi bi-trash3"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <!-- Coluna de Ingredientes (§4.3 e Checklist §16.3) -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0 text-success"><i class="bi bi-basket me-2"></i>Ingredientes</h5>
+                    <button type="button" id="btnResetChecklist" class="btn btn-link btn-sm text-muted text-decoration-none p-0" title="Desmarcar todos">
+                        <small><i class="bi bi-arrow-counterclockwise"></i> Limpar</small>
+                    </button>
+                </div>
+                <div class="card-body p-4">
+                    {% if recipe.ingredients %}
+                        <!-- Ingredientes não agrupados -->
+                        {% if ungrouped_ingredients %}
+                            <ul class="list-unstyled mb-3">
+                                {% for ing in ungrouped_ingredients %}
+                                    <li class="py-2 border-bottom d-flex align-items-center ingredient-item">
+                                        <div class="form-check m-0">
+                                            <input class="form-check-input ing-checkbox" type="checkbox" id="ing_{{ ing.id }}" data-ing-id="{{ ing.id }}">
+                                            <label class="form-check-label ps-2" for="ing_{{ ing.id }}">
+                                                {% if ing.quantity %}
+                                                    <strong>{{ ing.quantity|int if ing.quantity.is_integer() else ing.quantity }}</strong>
+                                                {% endif %}
+                                                {% if ing.unit %}
+                                                    <span class="text-muted">{{ ing.unit }}</span>
+                                                {% endif %}
+                                                <span class="ing-name">{{ ing.name }}</span>
+                                                {% if ing.notes %}
+                                                    <small class="text-muted fst-italic">({{ ing.notes }})</small>
+                                                {% endif %}
+                                            </label>
+                                        </div>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+
+                        <!-- Ingredientes agrupados -->
+                        {% for group_name, items in grouped_ingredients.items() %}
+                            <div class="mt-3 mb-2">
+                                <h6 class="fw-bold text-success text-uppercase small border-start border-3 border-success ps-2">{{ group_name }}</h6>
+                                <ul class="list-unstyled mb-3">
+                                    {% for ing in items %}
+                                        <li class="py-2 border-bottom d-flex align-items-center ingredient-item">
+                                            <div class="form-check m-0">
+                                                <input class="form-check-input ing-checkbox" type="checkbox" id="ing_{{ ing.id }}" data-ing-id="{{ ing.id }}">
+                                                <label class="form-check-label ps-2" for="ing_{{ ing.id }}">
+                                                    {% if ing.quantity %}
+                                                        <strong>{{ ing.quantity|int if ing.quantity.is_integer() else ing.quantity }}</strong>
+                                                    {% endif %}
+                                                    {% if ing.unit %}
+                                                        <span class="text-muted">{{ ing.unit }}</span>
+                                                    {% endif %}
+                                                    <span class="ing-name">{{ ing.name }}</span>
+                                                    {% if ing.notes %}
+                                                        <small class="text-muted fst-italic">({{ ing.notes }})</small>
+                                                    {% endif %}
+                                                </label>
+                                            </div>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted fst-italic mb-0">Nenhum ingrediente cadastrado.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Coluna de Modo de Preparo, Dicas e Subreceitas -->
+        <div class="col-lg-7">
+            <!-- Passos -->
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h5 class="fw-bold mb-0 text-success"><i class="bi bi-list-ol me-2"></i>Modo de Preparo</h5>
+                </div>
+                <div class="card-body p-4">
+                    {% if recipe.steps %}
+                        <div class="d-flex flex-column gap-3">
+                            {% for stp in recipe.steps %}
+                                <div class="p-3 bg-light rounded-3 border-start border-4 border-success">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="fw-bold text-success">Passo {{ loop.index }}</span>
+                                        <div class="text-muted small">
+                                            {% if stp.duration_minutes %}
+                                                <span class="me-2"><i class="bi bi-clock me-1"></i>{{ stp.duration_minutes }} min</span>
+                                            {% endif %}
+                                            {% if stp.temperature %}
+                                                <span><i class="bi bi-thermometer-half me-1"></i>{{ stp.temperature|int if stp.temperature.is_integer() else stp.temperature }}°{{ stp.temperature_unit or 'C' }}</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    {% if stp.title %}
+                                        <h6 class="fw-bold text-dark mb-2">{{ stp.title }}</h6>
+                                    {% endif %}
+                                    <p class="mb-1 text-dark">{{ stp.instructions }}</p>
+                                    
+                                    <!-- Imagens do Passo (§4.6 e §14.9) -->
+                                    {% if stp.images %}
+                                        <div class="d-flex flex-wrap gap-2 my-2">
+                                            {% for simg in stp.images %}
+                                                <div class="position-relative">
+                                                    <img src="/uploads/{{ simg.file_path }}" class="rounded-2 shadow-sm cursor-pointer" style="width: 80px; height: 80px; object-fit: cover;" alt="Foto do passo" data-bs-toggle="modal" data-bs-target="#imageViewerModal" data-img-src="/uploads/{{ simg.file_path }}">
+                                                    <form action="{{ url_for('recipes.delete_step_image', step_image_id=simg.id) }}" method="POST" class="position-absolute top-0 end-0 m-1" onsubmit="return confirm('Remover foto do passo?');">
+                                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                        <button type="submit" class="btn btn-danger btn-sm py-0 px-1 rounded-circle" style="font-size: 0.6rem;">&times;</button>
+                                                    </form>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                    <div class="mt-2 d-flex justify-content-end">
+                                        <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none p-0 btn-step-img" data-step-id="{{ stp.id }}" data-step-title="Passo {{ loop.index }}">
+                                            <small><i class="bi bi-camera"></i> Foto do passo</small>
+                                        </button>
+                                    </div>
+
+                                    {% if stp.notes %}
+                                        <div class="mt-2 text-muted small fst-italic">
+                                            <i class="bi bi-info-circle me-1"></i>{{ stp.notes }}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted fst-italic mb-0">Nenhum passo de preparo cadastrado.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Dicas Adicionais -->
+            {% if recipe.tips %}
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    <div class="card-header bg-white py-3 border-bottom">
+                        <h5 class="fw-bold mb-0 text-success"><i class="bi bi-lightbulb me-2"></i>Dicas e Observações</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="d-flex flex-column gap-2">
+                            {% for tip in recipe.tips %}
+                                <div class="d-flex align-items-start gap-2 p-2 rounded-2 bg-light">
+                                    <span class="badge bg-warning text-dark mt-1">{{ tip.type|capitalize }}</span>
+                                    <div class="flex-grow-1 text-dark">{{ tip.content }}</div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Variações e Subreceitas (§5.8) -->
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0 text-success"><i class="bi bi-diagram-3 me-2"></i>Variações e Subreceitas</h5>
+                    <a href="{{ url_for('recipes.create_recipe') }}?parent_id={{ recipe.id }}" class="btn btn-outline-success btn-sm">
+                        <i class="bi bi-plus-lg me-1"></i> Adicionar Variação
+                    </a>
+                </div>
+                <div class="card-body p-4">
+                    {% if recipe.active_subrecipes %}
+                        <div class="row row-cols-1 row-cols-sm-2 g-3">
+                            {% for sub in recipe.active_subrecipes %}
+                                <div class="col">
+                                    <div class="card h-100 border shadow-sm rounded-3 overflow-hidden">
+                                        <div class="card-body p-3">
+                                            <h6 class="fw-bold mb-1 text-truncate">
+                                                <a href="{{ url_for('recipes.detail', id=sub.id) }}" class="text-dark text-decoration-none stretched-link">
+                                                    {{ sub.title }}
+                                                </a>
+                                            </h6>
+                                            {% if sub.category %}
+                                                <span class="badge bg-secondary-subtle text-secondary-emphasis small mb-2">{{ sub.category.name }}</span>
+                                            {% endif %}
+                                            <div class="text-muted small mt-2">
+                                                {% if sub.total_minutes %}<span><i class="bi bi-clock me-1"></i>{{ sub.total_minutes }} min</span>{% endif %}
+                                                {% if sub.yield_quantity %} &bull; <span>{{ sub.yield_quantity|int if sub.yield_quantity.is_integer() else sub.yield_quantity }} {{ sub.yield_unit or 'porções' }}</span>{% endif %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted small fst-italic mb-0">Nenhuma subreceita cadastrada para esta receita. Clique em "Adicionar Variação" para criar versões fit, individuais ou alternativas.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Informações de Fonte / Origem -->
+            {% if recipe.source_type or recipe.source_author or recipe.source_url %}
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-body p-3 text-muted small">
+                        <strong><i class="bi bi-info-circle me-1"></i>Origem:</strong>
+                        {{ recipe.source_type or '' }}
+                        {% if recipe.source_author %} &bull; Autor: {{ recipe.source_author }}{% endif %}
+                        {% if recipe.source_url %} &bull; <a href="{{ recipe.source_url }}" target="_blank" rel="noopener noreferrer">Acessar link original <i class="bi bi-box-arrow-up-right"></i></a>{% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Confirmação de Exclusão (§5.7 e §13.3) -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-danger" id="deleteModalLabel">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Mover para a Lixeira
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                Tem certeza que deseja mover a receita <strong>"{{ recipe.title }}"</strong> para a lixeira?
+                {% if recipe.active_subrecipes %}
+                    <div class="alert alert-warning small mt-3">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                        <strong>Aviso sobre subreceitas (§5.7):</strong> Esta receita possui <strong>{{ recipe.active_subrecipes|length }} subreceita(s)</strong> vinculada(s).
+                        As subreceitas <strong>não serão excluídas</strong>: elas serão preservadas e desvinculadas automaticamente, tornando-se receitas independentes.
+                    </div>
+                {% endif %}
+                <p class="text-muted small mt-2 mb-0">Você poderá restaurar esta receita a qualquer momento na Lixeira.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <form action="{{ url_for('recipes.delete_recipe', id=recipe.id) }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger">Mover para a Lixeira</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Duplicação (§5.5) -->
+<div class="modal fade" id="duplicateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form action="{{ url_for('recipes.duplicate_recipe', id=recipe.id) }}" method="POST" class="modal-content">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-success">
+                    <i class="bi bi-copy me-1"></i> Duplicar Receita
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Título da Nova Receita</label>
+                    <input type="text" name="title" class="form-control" value="{{ recipe.title }} (Cópia)" required>
+                    <small class="text-muted">Todos os ingredientes, passos e dicas serão copiados de forma 100% independente.</small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Relação Hierárquica após Duplicar</label>
+                    <select name="make_subrecipe_of" class="form-select">
+                        <option value="">Receita Independente (sem vínculo)</option>
+                        <option value="{{ recipe.id }}">Tornar Subreceita desta receita ("{{ recipe.title }}")</option>
+                        {% if recipe.parent_recipe %}
+                            <option value="{{ recipe.parent_recipe.id }}">Tornar Subreceita da mesma receita pai ("{{ recipe.parent_recipe.title }}")</option>
+                        {% endif %}
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-success fw-bold">Duplicar Receita</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal de Upload de Foto da Receita (§4.6) -->
+<div class="modal fade" id="uploadImageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form action="{{ url_for('recipes.upload_recipe_image', id=recipe.id) }}" method="POST" enctype="multipart/form-data" class="modal-content">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-success">
+                    <i class="bi bi-camera me-1"></i> Adicionar Foto à Receita
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Arquivo de Imagem <span class="text-danger">*</span></label>
+                    <input type="file" name="image" class="form-control" accept="image/jpeg,image/png,image/webp" required>
+                    <small class="text-muted">Formatos permitidos: JPG, PNG, WEBP. Redimensionamento e otimização automáticos.</small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Legenda da Foto (Opcional)</label>
+                    <input type="text" name="caption" class="form-control" placeholder="Ex.: Bolo pronto e decorado">
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="is_cover" name="is_cover" value="1" {% if not recipe.images %}checked{% endif %}>
+                    <label class="form-check-label fw-semibold" for="is_cover">Definir como foto de capa principal</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-success fw-bold">Enviar e Otimizar Foto</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal de Upload de Foto de Passo (§4.6) -->
+<div class="modal fade" id="uploadStepImageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="uploadStepImageForm" method="POST" enctype="multipart/form-data" class="modal-content">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-success">
+                    <i class="bi bi-camera me-1"></i> Adicionar Foto ao <span id="modalStepTitle"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Arquivo de Imagem <span class="text-danger">*</span></label>
+                    <input type="file" name="image" class="form-control" accept="image/jpeg,image/png,image/webp" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Legenda / Observação</label>
+                    <input type="text" name="caption" class="form-control" placeholder="Ex.: Ponto da massa no liquidificador">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-success fw-bold">Salvar Foto do Passo</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Visualizador de Imagens (Lightbox) -->
+<div class="modal fade" id="imageViewerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content bg-transparent border-0">
+            <div class="modal-header border-0 pb-0 justify-content-end">
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body text-center p-0">
+                <img id="viewerImage" src="" class="img-fluid rounded-3 shadow-lg" style="max-height: 80vh; object-fit: contain;" alt="Foto ampliada">
+                <div id="viewerCaption" class="text-white mt-2 small"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    // 1. Checklist de ingredientes com persistência em localStorage (§16.3 e Lacuna L8)
+    const recipeId = "{{ recipe.id }}";
+    const storageKey = "recipe_checklist_" + recipeId;
+    let checkedState = {};
+
+    try {
+        const saved = localStorage.getItem(storageKey);
+        if (saved) checkedState = JSON.parse(saved);
+    } catch(e) {}
+
+    // Restaurar estado dos checkboxes
+    document.querySelectorAll(".ing-checkbox").forEach(box => {
+        const id = box.dataset.ingId;
+        if (checkedState[id]) {
+            box.checked = true;
+            box.closest("li").classList.add("text-muted", "text-decoration-line-through");
+        }
+
+        box.addEventListener("change", function () {
+            checkedState[id] = this.checked;
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(checkedState));
+            } catch(e) {}
+
+            if (this.checked) {
+                this.closest("li").classList.add("text-muted", "text-decoration-line-through");
+            } else {
+                this.closest("li").classList.remove("text-muted", "text-decoration-line-through");
+            }
+        });
+    });
+
+    const btnReset = document.getElementById("btnResetChecklist");
+    if (btnReset) {
+        btnReset.addEventListener("click", () => {
+            document.querySelectorAll(".ing-checkbox").forEach(box => {
+                box.checked = false;
+                box.closest("li").classList.remove("text-muted", "text-decoration-line-through");
+            });
+            checkedState = {};
+            localStorage.removeItem(storageKey);
+        });
+    }
+
+    // 2. Lightbox / Visualizador de Imagens
+    document.querySelectorAll("[data-img-src]").forEach(el => {
+        el.addEventListener("click", function () {
+            const src = this.dataset.imgSrc;
+            const caption = this.dataset.caption || "";
+            document.getElementById("viewerImage").src = src;
+            document.getElementById("viewerCaption").textContent = caption;
+        });
+    });
+
+    // 3. Upload de Foto em Passo Específico
+    document.querySelectorAll(".btn-step-img").forEach(btn => {
+        btn.addEventListener("click", function () {
+            const stepId = this.dataset.stepId;
+            const stepTitle = this.dataset.stepTitle;
+            document.getElementById("modalStepTitle").textContent = stepTitle;
+            document.getElementById("uploadStepImageForm").action = "/recipes/steps/" + stepId + "/images/upload";
+            const modal = new bootstrap.Modal(document.getElementById("uploadStepImageModal"));
+            modal.show();
+        });
+    });
+});
+</script>
+{% endblock %}
